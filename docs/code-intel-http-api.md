@@ -1,18 +1,21 @@
 # Code Intelligence HTTP API
 
-The HTTP API exposes the shared code-intelligence surface as REST endpoints, backed by the same analysis engine as the MCP server. It supports multi-project management, bearer token auth, and interactive API docs.
+The HTTP server exposes native Streamable HTTP MCP at `/mcp/` and REST operations at `/api/v2/operations/{name}`.
+Both use the same operation gateway. The endpoint tables below also describe the existing v1/v2 REST compatibility routes.
+
+For team deployment, read [self-hosting and migration](intelligence.md). For available MCP operations, use the [generated tool catalog](intelligence-tools.md).
 
 ## Quick Start
 
 ### Option 1: CLI
 
 ```bash
-# Install attocode
-uv tool install attocode
-# or: pip install 'attocode-code-intel[service]'
+# Install the HTTP dependencies
+uv tool install 'attocode-code-intel[http]'
+# For the team backend: pip install 'attocode-code-intel[service]'
 
 # Start the HTTP server for a project
-attocode-code-intel serve --transport http --project /path/to/repo
+attocode-code-intel --transport http --project /path/to/repo
 ```
 
 The server starts at `http://127.0.0.1:8080`. Open `http://127.0.0.1:8080/docs` for interactive Swagger UI.
@@ -22,8 +25,10 @@ The server starts at `http://127.0.0.1:8080`. Open `http://127.0.0.1:8080/docs` 
 ```bash
 cd docker/code-intel
 
+# Set a key before exposing the container port
+export ATTOCODE_API_KEY="replace-with-your-key"
 # Point PROJECT_DIR to the repo you want to analyze
-PROJECT_DIR=/path/to/repo docker-compose up
+PROJECT_DIR=/path/to/repo docker compose up
 ```
 
 See [Docker Deployment](#docker-deployment) for details.
@@ -34,7 +39,7 @@ See [Docker Deployment](#docker-deployment) for details.
 from attocode_intel.api.app import create_app
 from attocode_intel.config import CodeIntelConfig
 
-config = CodeIntelConfig(project_dir="/path/to/repo", host="0.0.0.0", port=8080)
+config = CodeIntelConfig(project_dir="/path/to/repo", host="127.0.0.1", port=8080)
 app = create_app(config)
 
 # Run with uvicorn
@@ -46,18 +51,23 @@ uvicorn.run(app, host=config.host, port=config.port)
 
 ## Authentication
 
-Authentication is controlled by the `ATTOCODE_API_KEY` environment variable.
+Authentication depends on the server mode.
 
-| `ATTOCODE_API_KEY` | Behavior |
-|---------------------|----------|
-| Not set (empty) | **Open mode** --- all requests are allowed without auth |
-| Set to a value | **Auth required** --- every request must include `Authorization: Bearer <key>` |
+| Mode | Authentication |
+| --- | --- |
+| Local, without `ATTOCODE_API_KEY` | Local requests do not need a credential. The default bind address is loopback. |
+| Local, with `ATTOCODE_API_KEY` | Protected routes require the configured static key in the `Authorization` header. |
+| Service, with `DATABASE_URL` | Protected routes require a valid access JWT or service API key. A legacy static key cannot access team repositories. |
 
-The auth middleware accepts both `Bearer <key>` and the raw key in the `Authorization` header.
+The resolver accepts `Bearer <key>` and raw credentials in the `Authorization` header.
+Service repository reads also require repository access. User JWTs require accepted organization membership.
+Service API keys require the applicable read or write scope.
+
+The following example uses local static-key authentication.
 
 ```bash
 # Start with auth
-ATTOCODE_API_KEY=my-secret-key attocode-code-intel serve --transport http
+ATTOCODE_API_KEY=my-secret-key attocode-code-intel --transport http --project /path/to/repo
 
 # Authenticated request
 curl -H "Authorization: Bearer my-secret-key" http://localhost:8080/api/v1/projects
@@ -67,15 +77,15 @@ curl -H "Authorization: Bearer my-secret-key" http://localhost:8080/api/v1/proje
 
 ## Configuration
 
-All configuration is via environment variables:
+Common environment variables are listed below. See [self-hosting](intelligence.md) for team service configuration.
 
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `ATTOCODE_PROJECT_DIR` | `""` | Default project directory to index on startup |
 | `ATTOCODE_HOST` | `127.0.0.1` | Server bind address |
 | `ATTOCODE_PORT` | `8080` | Server port |
-| `ATTOCODE_API_KEY` | `""` | API key for bearer auth (empty = open mode) |
-| `ATTOCODE_CORS_ORIGINS` | `*` | Comma-separated allowed CORS origins |
+| `ATTOCODE_API_KEY` | `""` | Static key for local mode. Service mode uses JWTs or service API keys. |
+| `ATTOCODE_CORS_ORIGINS` | `""` | Comma-separated allowed CORS origins. The default allows no other web origin. |
 | `ATTOCODE_LOG_LEVEL` | `info` | Log level (`debug`, `info`, `warning`, `error`) |
 | `ATTOCODE_RATE_LIMIT_RPM` | `300` | Base rate limit (RPM). Notify gets 10x, auth gets 0.1x |
 | `WORKER_MAX_JOBS` | `10` | Max concurrent worker jobs |
@@ -589,49 +599,57 @@ curl "http://localhost:8080/api/v1/projects/$PROJECT_ID/hotspots?top_n=10"
 
 ---
 
-## Differences from MCP
+## Native HTTP MCP and shared operations
 
-| Aspect | MCP (stdio/SSE) | HTTP API |
-|--------|-----------------|----------|
-| Project selection | `ATTOCODE_PROJECT_DIR` env var at server start | Project IDs in URL path (`/projects/{id}/...`) |
-| Multi-project | One project per server instance | Multiple projects via `/projects` endpoint |
-| Authentication | None (local transport) | `Authorization: Bearer <key>` header |
-| Transport | stdio or SSE | HTTP REST (JSON) |
-| Auto-discovery | Registered in MCP client config | Swagger UI at `/docs`, ReDoc at `/redoc` |
-| Tool invocation | MCP `tools/call` protocol | Standard HTTP methods (GET/POST) |
-| Client compatibility | MCP-compatible clients only | Any HTTP client |
+Connect an MCP client to `/mcp/`. Supply the credential through the client's secret or environment-variable support.
+For service repositories, use these headers:
 
-The same 38 analysis tools are available through both transports. Choose MCP for AI coding assistants with built-in MCP support; choose HTTP for custom integrations, CI pipelines, or multi-project scenarios.
+| Header | Meaning |
+| --- | --- |
+| `Authorization` | `Bearer <access-JWT-or-service-API-key>` |
+| `X-Attocode-Workspace` | Default authorized repository UUID |
+| `X-Attocode-Profile` | `daily` or `full`. Remote `lean` is unavailable. |
 
----
+An explicit tool `workspace` overrides the header default. Resource URIs accept the same selection:
 
-## MCP Tools Reference
+```text
+attocode://project/helper.py?workspace=REPOSITORY_UUID&revision=BRANCH_OR_COMMIT
+attocode://symbols/helper_name?workspace=REPOSITORY_UUID&revision=BRANCH_OR_COMMIT
+attocode://learnings?workspace=REPOSITORY_UUID
+```
 
-The 38 MCP tools exposed by the code-intel server:
+URL-encode query values and resource names when needed. Omit `revision` to select the repository's configured default branch.
+Service reads use committed Git snapshots. Uncommitted server-checkout edits do not enter those snapshots.
+An explicit workspace still requires authorization. Template discovery follows the active profile and its backing operations.
+The guidelines resource remains available in every profile.
 
-**Navigation & Search:**
-`repo_map`, `project_summary`, `bootstrap`, `symbols`, `search_symbols`, `semantic_search`, `semantic_search_status`, `explore_codebase`
+For REST consumers, send the operation arguments as JSON:
 
-**Analysis:**
-`dependencies`, `impact_analysis`, `cross_references`, `file_analysis`, `dependency_graph`, `hotspots`, `conventions`, `security_scan`, `dead_code`, `distill`
+```bash
+curl --request POST 'https://intel.example.com/api/v2/operations/symbols' \
+  --header "Authorization: Bearer $ATTOCODE_API_KEY" \
+  --header 'Content-Type: application/json' \
+  --data '{"workspace":"REPOSITORY_UUID","revision":"main","path":"helper.py"}'
+```
 
-**Graph:**
-`graph_query`, `graph_dsl`, `find_related`, `community_detection`, `relevant_context`
+The REST operation body selects its workspace and revision. The MCP default-selection headers do not replace these body arguments.
+Read the [operation and result contract](intelligence.md#daily-workflow-and-result-contract) for validation, provenance, and analysis limits.
 
-**History:**
-`code_evolution`, `recent_changes`
+HTTP cancellation routing stays off by default. Its optional client context, server authentication, and process-affinity requirements remain separate.
+See [HTTP cancellation](intelligence.md#optional-http-cancellation). Protocol checks do not establish native-host UI acceptance or delivery after restart.
 
-**Learning:**
-`record_learning`, `recall`, `learning_feedback`, `list_learnings`
+## Transport comparison
 
-**ADR (Architecture Decisions):**
-`record_adr`, `list_adrs`, `get_adr`, `update_adr_status`
+| Aspect | Local stdio MCP | Native HTTP MCP | REST |
+| --- | --- | --- | --- |
+| Invocation | MCP `tools/call` and resources | MCP methods at `/mcp/` | JSON operations at `/api/v2/operations/{name}` and compatibility routes |
+| Workspace | Explicit path, client roots, or startup project | Explicit workspace or header default | Operation body or route parameters |
+| Source | Local working tree | Authorized committed snapshot | Shared operations use authorized committed snapshots |
+| Authentication | Local process access | Server mode determines credentials | Server mode determines credentials |
+| Discovery | Active MCP catalog | Active MCP catalog | Swagger `/docs` and ReDoc `/redoc` |
 
-**LSP:**
-`lsp_definition`, `lsp_references`, `lsp_hover`, `lsp_diagnostics`
-
-**Events:**
-`notify_file_changed`
+Legacy SSE remains a compatibility transport. New local integrations use stdio, and new remote integrations use native Streamable HTTP MCP.
+Tool availability depends on the profile and local/remote mode. Use the [generated tool catalog](intelligence-tools.md) and the `capabilities` operation.
 
 ---
 

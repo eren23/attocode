@@ -15,7 +15,11 @@ If you edited the installed entry, removal asks you to preserve those edits rath
 
 `doctor` reads the installed configuration, initializes a real MCP session, discovers tools, verifies the selected workspace, and runs a bounded project query. Run it separately for each client and use `--remote` to check the remote entry. This verifies the generated protocol connection; enabling project trust, restarting the application, and accepting client MCP prompts remain client actions.
 
-The server accepts `--project`, `--profile daily|full`, `--no-watch`, `--watch-debounce`, and `--transport stdio|http|streamable-http|sse`. SSE and the historical CLI commands remain compatibility paths. New installations use stdio locally and native Streamable HTTP remotely. `--local-only` is accepted for old invocations; the new stdio gateway always uses local files and does not auto-load the old remote proxy configuration.
+The server accepts `--project`, `--profile daily|full|lean`, `--no-watch`, `--watch-debounce`, and `--transport stdio|http|streamable-http|sse`.
+Lean is an opt-in local profile. Remote profiles remain daily and full.
+
+SSE and the historical CLI commands remain compatibility paths. New installations use stdio locally and native Streamable HTTP remotely.
+`--local-only` remains accepted for old invocations. The new stdio gateway always uses local files and does not load the old remote proxy configuration.
 
 ## Daily workflow and result contract
 
