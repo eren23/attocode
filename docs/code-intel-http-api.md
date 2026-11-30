@@ -1,9 +1,10 @@
 # Code Intelligence HTTP API
 
 The HTTP server exposes native Streamable HTTP MCP at `/mcp/` and REST operations at `/api/v2/operations/{name}`.
-Both use the same operation gateway. The endpoint tables below also describe the existing v1/v2 REST compatibility routes.
+Native MCP and REST operations use the same operation gateway.
+The endpoint tables below separately describe the existing v1/v2 REST compatibility routes.
 
-For team deployment, read [self-hosting and migration](intelligence.md). For available MCP operations, use the [generated tool catalog](intelligence-tools.md).
+For team deployment, read [self-hosting and migration](intelligence.md#self-host-the-team-service). For available MCP operations, use the [generated tool catalog](intelligence-tools.md).
 
 ## Quick Start
 
@@ -12,7 +13,7 @@ For team deployment, read [self-hosting and migration](intelligence.md). For ava
 ```bash
 # Install the HTTP dependencies
 uv tool install 'attocode-code-intel[http]'
-# For the team backend: pip install 'attocode-code-intel[service]'
+# For the team backend: uv tool install 'attocode-code-intel[service]'
 
 # Start the HTTP server for a project
 attocode-code-intel --transport http --project /path/to/repo
@@ -26,7 +27,7 @@ The server starts at `http://127.0.0.1:8080`. Open `http://127.0.0.1:8080/docs` 
 cd docker/code-intel
 
 # Set a key before exposing the container port
-export ATTOCODE_API_KEY="replace-with-your-key"
+export ATTOCODE_API_KEY="$(openssl rand -hex 32)"
 # Point PROJECT_DIR to the repo you want to analyze
 PROJECT_DIR=/path/to/repo docker compose up
 ```
@@ -55,10 +56,11 @@ Authentication depends on the server mode.
 
 | Mode | Authentication |
 | --- | --- |
-| Local, without `ATTOCODE_API_KEY` | Local requests do not need a credential. The default bind address is loopback. |
+| Local, without `ATTOCODE_API_KEY` | Requests do not need a credential. The default bind address is loopback. |
 | Local, with `ATTOCODE_API_KEY` | Protected routes require the configured static key in the `Authorization` header. |
 | Service, with `DATABASE_URL` | Protected routes require a valid access JWT or service API key. A legacy static key cannot access team repositories. |
 
+A server without authentication accepts any caller that can reach it.
 The resolver accepts `Bearer <key>` and raw credentials in the `Authorization` header.
 Service repository reads also require repository access. User JWTs require accepted organization membership.
 Service API keys require the applicable read or write scope.
@@ -77,7 +79,7 @@ curl -H "Authorization: Bearer my-secret-key" http://localhost:8080/api/v1/proje
 
 ## Configuration
 
-Common environment variables are listed below. See [self-hosting](intelligence.md) for team service configuration.
+Common environment variables are listed below. The CLI uses its `--host` and `--port` options for the bind address. See [self-hosting](intelligence.md#self-host-the-team-service) for team service configuration.
 
 | Variable | Default | Description |
 |----------|---------|-------------|
@@ -494,14 +496,17 @@ The `docker/code-intel/` directory contains a ready-to-use Docker setup.
 ```bash
 cd docker/code-intel
 
+# Set a key before exposing the container port
+export ATTOCODE_API_KEY="$(openssl rand -hex 32)"
+
 # Analyze the current directory
-docker-compose up --build
+docker compose up --build
 
 # Analyze a specific project
-PROJECT_DIR=/path/to/repo docker-compose up --build
+PROJECT_DIR=/path/to/repo docker compose up --build
 
-# With authentication
-PROJECT_DIR=/path/to/repo ATTOCODE_API_KEY=secret docker-compose up --build
+# Keep the same key for later starts
+PROJECT_DIR=/path/to/repo docker compose up --build
 ```
 
 ### Volume Mounts
@@ -509,14 +514,15 @@ PROJECT_DIR=/path/to/repo ATTOCODE_API_KEY=secret docker-compose up --build
 | Mount | Container Path | Mode | Purpose |
 |-------|---------------|------|---------|
 | `$PROJECT_DIR` (or `.`) | `/project` | Read-only | Source code to analyze |
-| `code-intel-cache` named volume | `/project/.attocode/cache` | Read-write | SQLite databases (graph.db, embeddings.db, memory.db) |
+| `code-intel-cache` named volume | `/project/.attocode/cache` | Read-write | Persistent analysis caches and knowledge |
+| `code-intel-index` named volume | `/project/.attocode/index` | Read-write | Persistent AST index storage |
 
-The read-only mount ensures the server cannot modify your source code. The named volume persists cache data across container restarts.
+The read-only mount ensures the server cannot modify your source code. The named volumes preserve cache and index data across container restarts.
 
 ### Customizing the Port
 
 ```bash
-ATTOCODE_PORT=9090 docker-compose up
+ATTOCODE_PORT=9090 docker compose up
 ```
 
 ---
@@ -623,32 +629,35 @@ Service reads use committed Git snapshots. Uncommitted server-checkout edits do 
 An explicit workspace still requires authorization. Template discovery follows the active profile and its backing operations.
 The guidelines resource remains available in every profile.
 
-For REST consumers, send the operation arguments as JSON:
+For REST consumers, send the operation arguments as JSON. Set `ATTOCODE_TOKEN` to a service API key or access JWT.
 
 ```bash
 curl --request POST 'https://intel.example.com/api/v2/operations/symbols' \
-  --header "Authorization: Bearer $ATTOCODE_API_KEY" \
+  --header "Authorization: Bearer $ATTOCODE_TOKEN" \
   --header 'Content-Type: application/json' \
   --data '{"workspace":"REPOSITORY_UUID","revision":"main","path":"helper.py"}'
 ```
 
-The REST operation body selects its workspace and revision. The MCP default-selection headers do not replace these body arguments.
+REST operations ignore `X-Attocode-Workspace` and `X-Attocode-Profile`.
+In service mode, include `workspace` in the operation body. The optional `revision` selects a branch or commit.
 Read the [operation and result contract](intelligence.md#daily-workflow-and-result-contract) for validation, provenance, and analysis limits.
 
 HTTP cancellation routing stays off by default. Its optional client context, server authentication, and process-affinity requirements remain separate.
 See [HTTP cancellation](intelligence.md#optional-http-cancellation). Protocol checks do not establish native-host UI acceptance or delivery after restart.
 
-## Transport comparison
+## Differences from MCP
 
 | Aspect | Local stdio MCP | Native HTTP MCP | REST |
 | --- | --- | --- | --- |
 | Invocation | MCP `tools/call` and resources | MCP methods at `/mcp/` | JSON operations at `/api/v2/operations/{name}` and compatibility routes |
-| Workspace | Explicit path, client roots, or startup project | Explicit workspace or header default | Operation body or route parameters |
-| Source | Local working tree | Authorized committed snapshot | Shared operations use authorized committed snapshots |
+| Workspace | Explicit path, client roots, or startup project | Local path or service repository UUID. Only service mode uses the header default. | Operation body or route parameters |
+| Source | Local working tree | Local mode reads the working tree. Service mode reads authorized committed snapshots. | Shared operations read the local working tree or a service committed snapshot. |
 | Authentication | Local process access | Server mode determines credentials | Server mode determines credentials |
 | Discovery | Active MCP catalog | Active MCP catalog | Swagger `/docs` and ReDoc `/redoc` |
 
 Legacy SSE remains a compatibility transport. New local integrations use stdio, and new remote integrations use native Streamable HTTP MCP.
+## MCP Tools Reference
+
 Tool availability depends on the profile and local/remote mode. Use the [generated tool catalog](intelligence-tools.md) and the `capabilities` operation.
 
 ---
