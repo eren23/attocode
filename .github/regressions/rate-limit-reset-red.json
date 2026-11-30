@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "profile": "unit",
+  "paths": ["packages/code-intel/tests/test_rate_limit_reset.py"],
+  "cases": [
+    "test_rate_limit_reset::test_rate_limit_response_waits_for_oldest_request[second-allowed]",
+    "test_rate_limit_reset::test_rate_limit_response_waits_for_oldest_request[denied]",
+    "test_rate_limit_reset::test_rate_limit_response_waits_for_oldest_request[oldest-expired]",
+    "test_rate_limit_reset::test_rate_limit_response_waits_for_oldest_request[window-empty]"
+  ],
+  "failures": {
+    "test_rate_limit_reset::test_rate_limit_response_waits_for_oldest_request[second-allowed]": {
+      "message": "REGRESSION: rate limit reset ignores the oldest live request",
+      "properties": {"case":"second-allowed","status":"200","remaining":"0","actual_reset":"1","expected_reset":"50","actual_retry_after":"absent"}
+    },
+    "test_rate_limit_reset::test_rate_limit_response_waits_for_oldest_request[denied]": {
+      "message": "REGRESSION: rate limit reset ignores the oldest live request",
+      "properties": {"case":"denied","status":"429","remaining":"0","actual_reset":"1","expected_reset":"40","actual_retry_after":"1"}
+    },
+    "test_rate_limit_reset::test_rate_limit_response_waits_for_oldest_request[oldest-expired]": {
+      "message": "REGRESSION: rate limit reset ignores the oldest live request",
+      "properties": {"case":"oldest-expired","status":"200","remaining":"0","actual_reset":"1","expected_reset":"11","actual_retry_after":"absent"}
+    }
+  }
+}
