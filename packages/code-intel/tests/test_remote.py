@@ -303,7 +303,7 @@ def test_team_repository_sources_cannot_select_server_files(monkeypatch):
 
 
 @pytest.fixture
-def native_http_client(team, monkeypatch, tmp_path, http_cancel):
+def native_http_session(team, monkeypatch, tmp_path, http_cancel):
     @asynccontextmanager
     async def session():
         import httpx
@@ -349,17 +349,18 @@ def native_http_client(team, monkeypatch, tmp_path, http_cancel):
                 })
                 assert response.status_code == 200, response.text
                 assert response.json()["result"]["serverInfo"]["name"] == "attocode-code-intel"
-                yield client, headers
+                yield client, headers, transport
         finally:
             await transport.gateway.close()
 
     return session
 
+
 @pytest.mark.parametrize("http_cancel", [False, True])
 async def test_native_http_auth_profiles_resources_and_legacy_knowledge(
-    team, native_http_client, http_cancel
+    team, native_http_session, http_cancel
 ):
-    async with native_http_client() as (client, headers):
+    async with native_http_session() as (client, headers, _transport):
         ra, rb = team.repos
         body = {
             "jsonrpc": "2.0",
@@ -435,9 +436,9 @@ async def test_native_http_auth_profiles_resources_and_legacy_knowledge(
     pytest.param("attocode://symbols/alpha_only", "caller.py", id="symbols"),
 ])
 async def test_native_http_resource_reads_are_tenant_scoped(
-    team, native_http_client, http_cancel, profile, uri, expected
+    team, native_http_session, http_cancel, profile, uri, expected
 ):
-    async with native_http_client() as (client, headers):
+    async with native_http_session() as (client, headers, _transport):
         headers = {**headers, "X-Attocode-Profile": profile}
         own, foreign = team.repos
         for request_id, selected in enumerate((uri, f"{uri}?workspace={own.id}"), 10):
@@ -476,9 +477,9 @@ async def test_native_http_resource_reads_are_tenant_scoped(
     ),
 ])
 async def test_native_http_invalid_profiles_are_rejected(
-    native_http_client, http_cancel, profile, reason
+    native_http_session, http_cancel, profile, reason
 ):
-    async with native_http_client() as (client, headers):
+    async with native_http_session() as (client, headers, _transport):
         invalid_headers = {**headers, "X-Attocode-Profile": profile}
         requests = [
             ("tools/list", {}, "tools"),
@@ -494,4 +495,145 @@ async def test_native_http_invalid_profiles_are_rejected(
 
             response = await client.post("/mcp/", headers=headers, json={**body, "id": body["id"] + 1})
             assert response.status_code == 200, response.text
-            assert response.json()["result"][result_key], response.text
+            result = response.json()["result"][result_key]
+            if method == "tools/list":
+                names = {tool["name"] for tool in result}
+                assert "inspect_symbol" in names
+                assert "hotspots" not in names
+            elif method == "resources/templates/list":
+                assert [item["uriTemplate"] for item in result] == [
+                    "attocode://project/{path}{?workspace,revision}",
+                    "attocode://symbols/{name}{?workspace,revision}",
+                    "attocode://learnings{?workspace,revision}",
+                ]
+            else:
+                assert "alpha_only" in result[0]["text"], result
+                assert "beta_only" not in result[0]["text"], result
+
+
+@pytest.fixture
+async def resource_selection_repo(team, tmp_path):
+    root = tmp_path / "selected-repo"
+    root.mkdir()
+
+    def git(*args):
+        return subprocess.run(
+            ["git", "-c", "core.hooksPath=/dev/null", "-C", str(root), *args],
+            check=True, capture_output=True, text=True,
+        ).stdout.strip()
+
+    (root / "helper.py").write_text("def selected_helper(): return 1\n")
+    (root / "base_caller.py").write_text("from helper import selected_helper\nselected_helper()\n")
+    git("init", "-b", "main")
+    git("add", ".")
+    git("-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "-m", "base fixture")
+    base = git("rev-parse", "HEAD")
+    git("switch", "-c", "resource-revision")
+    (root / "helper.py").write_text(
+        "def selected_helper(): return 1\n\ndef revision_only(): return 2\n"
+    )
+    git("add", "helper.py")
+    git("mv", "base_caller.py", "revision_caller.py")
+    git("-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "-m", "revision fixture")
+    revision = git("rev-parse", "HEAD")
+    git("switch", "main")
+    repo = Repository(
+        id=uuid.uuid4(), org_id=team.repos[0].org_id, name="selected-repo",
+        clone_path=str(root), default_branch="main", settings={},
+    )
+    async with team.sessions() as session:
+        session.add(repo)
+        await session.commit()
+    try:
+        yield SimpleNamespace(repo=repo, base=base, revision=revision)
+    finally:
+        from sqlalchemy import delete
+
+        async with team.sessions() as session:
+            await session.execute(delete(Repository).where(Repository.id == repo.id))
+            await session.commit()
+
+
+@pytest.mark.parametrize("http_cancel", [False, True])
+@pytest.mark.parametrize("profile", ["daily", "full"])
+@pytest.mark.parametrize("resource", ["project/helper.py", "symbols/selected_helper"])
+async def test_native_http_resources_select_uri_workspace_and_revision(
+    native_http_session, resource_selection_repo, http_cancel, profile, resource
+):
+    selected = resource_selection_repo
+    async with native_http_session() as (client, headers, _transport):
+        headers = {**headers, "X-Attocode-Profile": profile}
+        uri = f"attocode://{resource}?workspace={selected.repo.id}"
+        for index, (suffix, commit, caller) in enumerate([
+            ("", selected.base, "base_caller.py"),
+            ("&revision=resource-revision", selected.revision, "revision_caller.py"),
+            (f"&revision={selected.revision}", selected.revision, "revision_caller.py"),
+        ]):
+            response = await client.post("/mcp/", headers=headers, json={
+                "jsonrpc": "2.0", "id": 30 + index, "method": "resources/read",
+                "params": {"uri": uri + suffix},
+            })
+            assert response.status_code == 200, response.text
+            assert "result" in response.json(), response.text
+            text = response.json()["result"]["contents"][0]["text"]
+            assert "selected_helper" in text, text
+            assert str(selected.repo.id) in text, text
+            assert commit in text, text
+            assert "alpha_only" not in text and "beta_only" not in text, text
+            if resource.startswith("project/"):
+                assert ("revision_only" in text) == (commit == selected.revision), text
+            if resource.startswith("symbols/"):
+                assert caller in text, text
+                other = "revision_caller.py" if caller == "base_caller.py" else "base_caller.py"
+                assert other not in text, text
+
+
+@pytest.mark.parametrize("http_cancel", [False, True])
+async def test_native_http_overlapping_resource_reads_keep_tenant_context(
+    team, native_http_session, monkeypatch, http_cancel
+):
+    from attocode_intel.api.auth.jwt import create_access_token
+
+    async with native_http_session() as (client, headers, transport):
+        original = transport.gateway.resolver
+        barrier = asyncio.Barrier(2)
+
+        async def overlapping_resolver(workspace, revision, name):
+            await asyncio.wait_for(barrier.wait(), timeout=10)
+            return await original(workspace, revision, name)
+
+        monkeypatch.setattr(transport.gateway, "resolver", overlapping_resolver)
+        second = team.identities[1]
+        second_headers = {
+            **headers,
+            "Authorization": "Bearer " + create_access_token(second.user_id, second.org_id),
+            "X-Attocode-Workspace": str(team.repos[1].id),
+            "X-Attocode-Profile": "full",
+            "X-Attocode-Cancellation-Id": str(uuid.uuid4()),
+        }
+        body = {"jsonrpc": "2.0", "id": 40, "method": "resources/read",
+                "params": {"uri": "attocode://project/helper.py"}}
+        async with asyncio.timeout(30):
+            responses = await asyncio.gather(
+                client.post("/mcp/", headers=headers, json=body),
+                client.post("/mcp/", headers=second_headers, json=body),
+            )
+        monkeypatch.setattr(transport.gateway, "resolver", original)
+        for response, own, foreign in zip(responses, ("alpha_only", "beta_only"), ("beta_only", "alpha_only")):
+            assert response.status_code == 200, response.text
+            assert "result" in response.json(), response.text
+            text = response.json()["result"]["contents"][0]["text"]
+            assert own in text and foreign not in text, text
+        import json
+
+        compact = responses[0].json()["result"]["contents"][0]["text"]
+        assert json.loads(compact)["metadata"]["workspace"] == str(team.repos[0].id)
+        full = responses[1].json()["result"]["contents"][0]["text"]
+        assert full.startswith(f"Source: remote | Workspace: {team.repos[1].id} |"), full
+        for selected_headers, foreign in ((headers, team.repos[1]), (second_headers, team.repos[0])):
+            denied = await client.post("/mcp/", headers=selected_headers, json={
+                **body, "id": 41,
+                "params": {"uri": f"attocode://project/helper.py?workspace={foreign.id}"},
+            })
+            assert denied.status_code == 200, denied.text
+            assert denied.json()["error"]["message"] == "404: Repository not found", denied.text
