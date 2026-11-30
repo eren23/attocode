@@ -54,6 +54,9 @@ async def team(tmp_path, monkeypatch):
             root = tmp_path / name
             root.mkdir()
             (root / "helper.py").write_text(f"def {name}_only(): return 1\n")
+            (root / "caller.py").write_text(
+                f"from helper import {name}_only\n{name}_only()\n"
+            )
 
             def git(*args, root=root):
                 return subprocess.run(
@@ -61,7 +64,7 @@ async def team(tmp_path, monkeypatch):
                 ).stdout.strip()
 
             git("init", "-b", "main")
-            git("add", "helper.py")
+            git("add", "helper.py", "caller.py")
             git(
                 "-c",
                 "user.name=Test",
@@ -298,10 +301,8 @@ def test_team_repository_sources_cannot_select_server_files(monkeypatch):
     validate_remote_source(clone_url="git@example.com:team/repo.git")
 
 
-@pytest.mark.parametrize("http_cancel", [False, True])
-async def test_native_http_auth_profiles_resources_and_legacy_knowledge(
-    team, monkeypatch, tmp_path, http_cancel
-):
+@pytest.fixture
+async def native_http_client(team, monkeypatch, tmp_path, http_cancel):
     import httpx
     from attocode_intel.api.app import create_app
     from attocode_intel.api.auth.jwt import create_access_token
@@ -314,18 +315,16 @@ async def test_native_http_auth_profiles_resources_and_legacy_knowledge(
         git_clone_dir=str(tmp_path / "http-snapshots"),
     )
     app = create_app(config)
-    a, b = team.identities
-    ra, rb = team.repos
-    # JWT verification is real; repository/membership SQL uses the fixture database.
+    identity = team.identities[0]
     headers = {
-        "Authorization": "Bearer " + create_access_token(a.user_id, a.org_id),
-        "X-Attocode-Workspace": str(ra.id),
+        "Authorization": "Bearer " + create_access_token(identity.user_id, identity.org_id),
+        "X-Attocode-Workspace": str(team.repos[0].id),
         "X-Attocode-Profile": "daily",
         "X-Attocode-Cancellation-Id": str(uuid.uuid4()),
         "Accept": "application/json, text/event-stream",
     }
 
-    # Token revocation queries use a separate table already covered by auth tests.
+    # JWT and repository authorization use real components. Revocation has separate coverage.
     async def not_revoked(*args):
         return False
 
@@ -338,70 +337,157 @@ async def test_native_http_auth_profiles_resources_and_legacy_knowledge(
                 transport=httpx.ASGITransport(app=app), base_url="http://testserver"
             ) as client,
         ):
-            body = {
-                "jsonrpc": "2.0",
-                "id": 1,
-                "method": "initialize",
+            response = await client.post("/mcp/", headers=headers, json={
+                "jsonrpc": "2.0", "id": 0, "method": "initialize",
                 "params": {
-                    "protocolVersion": "2025-11-25",
-                    "capabilities": {},
+                    "protocolVersion": "2025-11-25", "capabilities": {},
                     "clientInfo": {"name": "test", "version": "1"},
                 },
-            }
-            assert (await client.post("/mcp/", json=body)).status_code == 401
-            assert (await client.post("/mcp/", json=body, headers=headers)).status_code == 200
-            body.update(id=2, method="tools/list", params={})
-            tools = (await client.post("/mcp/", json=body, headers=headers)).json()["result"][
-                "tools"
-            ]
-            assert "analyze" not in {tool["name"] for tool in tools}
-            body.update(
-                id=3, method="tools/call", params={"name": "symbols", "arguments": {"path": "helper.py"}}
-            )
-            result = (await client.post("/mcp/", json=body, headers=headers)).json()["result"]
-            assert not result.get("isError"), result
-            assert "alpha_only" in result["content"][0]["text"]
-            body.update(
-                id=4, method="resources/read",
-                params={"uri": f"attocode://project/helper.py?workspace={rb.id}"},
-            )
-            denied = (await client.post("/mcp/", json=body, headers=headers)).json()
-            assert "error" in denied, denied
-            # Old HTTP writers and the new operation readers share PostgreSQL knowledge.
-            response = await client.post(
-                f"/api/v1/projects/{ra.id}/learnings",
-                headers=headers,
-                json={"type": "convention", "description": "Shared across transports"},
-            )
+            })
             assert response.status_code == 200, response.text
-            response = await client.post(
-                "/api/v2/operations/list_learnings", headers=headers, json={"workspace": str(ra.id)}
-            )
-            assert response.status_code == 200, response.text
-            assert response.json()["data"][0]["description"] == "Shared across transports"
-            for index, profile in enumerate(("daily", "full")):
-                profile_headers = {**headers, "X-Attocode-Profile": profile}
-                body.update(id=10 + index * 3, method="resources/templates/list", params={})
-                response = await client.post("/mcp/", json=body, headers=profile_headers)
-                templates = response.json()["result"]["resourceTemplates"]
-                assert [item["uriTemplate"] for item in templates] == [
-                    "attocode://project/{path}{?workspace,revision}",
-                    "attocode://symbols/{name}{?workspace,revision}",
-                    "attocode://learnings{?workspace,revision}",
-                ]
-                body.update(id=11 + index * 3, method="resources/read",
-                            params={"uri": "attocode://learnings"})
-                response = await client.post("/mcp/", json=body, headers=profile_headers)
-                assert "Shared across transports" in response.json()["result"]["contents"][0]["text"]
-                body.update(id=12 + index * 3, method="resources/read",
-                            params={"uri": f"attocode://learnings?workspace={rb.id}"})
-                denied = (await client.post("/mcp/", json=body, headers=profile_headers)).json()
-                assert "error" in denied, denied
-            response = await client.post(
-                "/api/v2/operations/symbols",
-                headers=headers,
-                json={"workspace": str(ra.id), "path": 123},
-            )
-            assert response.status_code == 422
+            assert response.json()["result"]["serverInfo"]["name"] == "attocode-code-intel"
+            yield client, headers
     finally:
         await transport.gateway.close()
+
+
+@pytest.mark.parametrize("http_cancel", [False, True])
+async def test_native_http_auth_profiles_resources_and_legacy_knowledge(
+    team, native_http_client, http_cancel
+):
+    ra, rb = team.repos
+    client, headers = native_http_client
+    body = {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "initialize",
+        "params": {
+            "protocolVersion": "2025-11-25",
+            "capabilities": {},
+            "clientInfo": {"name": "test", "version": "1"},
+        },
+    }
+    assert (await client.post("/mcp/", json=body)).status_code == 401
+    assert (await client.post("/mcp/", json=body, headers=headers)).status_code == 200
+    body.update(id=2, method="tools/list", params={})
+    tools = (await client.post("/mcp/", json=body, headers=headers)).json()["result"][
+        "tools"
+    ]
+    assert "analyze" not in {tool["name"] for tool in tools}
+    body.update(
+        id=3, method="tools/call", params={"name": "symbols", "arguments": {"path": "helper.py"}}
+    )
+    result = (await client.post("/mcp/", json=body, headers=headers)).json()["result"]
+    assert not result.get("isError"), result
+    assert "alpha_only" in result["content"][0]["text"]
+    body.update(
+        id=4, method="resources/read",
+        params={"uri": f"attocode://project/helper.py?workspace={rb.id}"},
+    )
+    denied = (await client.post("/mcp/", json=body, headers=headers)).json()
+    assert denied["error"]["message"] == "404: Repository not found", denied
+    # Old HTTP writers and the new operation readers share PostgreSQL knowledge.
+    response = await client.post(
+        f"/api/v1/projects/{ra.id}/learnings",
+        headers=headers,
+        json={"type": "convention", "description": "Shared across transports"},
+    )
+    assert response.status_code == 200, response.text
+    response = await client.post(
+        "/api/v2/operations/list_learnings", headers=headers, json={"workspace": str(ra.id)}
+    )
+    assert response.status_code == 200, response.text
+    assert response.json()["data"][0]["description"] == "Shared across transports"
+    for index, profile in enumerate(("daily", "full")):
+        profile_headers = {**headers, "X-Attocode-Profile": profile}
+        body.update(id=10 + index * 3, method="resources/templates/list", params={})
+        response = await client.post("/mcp/", json=body, headers=profile_headers)
+        templates = response.json()["result"]["resourceTemplates"]
+        assert [item["uriTemplate"] for item in templates] == [
+            "attocode://project/{path}{?workspace,revision}",
+            "attocode://symbols/{name}{?workspace,revision}",
+            "attocode://learnings{?workspace,revision}",
+        ]
+        body.update(id=11 + index * 3, method="resources/read",
+                    params={"uri": "attocode://learnings"})
+        response = await client.post("/mcp/", json=body, headers=profile_headers)
+        assert "Shared across transports" in response.json()["result"]["contents"][0]["text"]
+        body.update(id=12 + index * 3, method="resources/read",
+                    params={"uri": f"attocode://learnings?workspace={rb.id}"})
+        denied = (await client.post("/mcp/", json=body, headers=profile_headers)).json()
+        assert denied["error"]["message"] == "404: Repository not found", denied
+    response = await client.post(
+        "/api/v2/operations/symbols",
+        headers=headers,
+        json={"workspace": str(ra.id), "path": 123},
+    )
+    assert response.status_code == 422
+
+
+@pytest.mark.parametrize("http_cancel", [False, True])
+@pytest.mark.parametrize("profile", ["daily", "full"])
+@pytest.mark.parametrize("uri,expected", [
+    pytest.param("attocode://project/helper.py", "alpha_only", id="project"),
+    pytest.param("attocode://symbols/alpha_only", "caller.py", id="symbols"),
+])
+async def test_native_http_resource_reads_are_tenant_scoped(
+    team, native_http_client, http_cancel, profile, uri, expected
+):
+    client, headers = native_http_client
+    headers = {**headers, "X-Attocode-Profile": profile}
+    own, foreign = team.repos
+    for request_id, selected in enumerate((uri, f"{uri}?workspace={own.id}"), 10):
+        response = await client.post("/mcp/", headers=headers, json={
+            "jsonrpc": "2.0", "id": request_id, "method": "resources/read",
+            "params": {"uri": selected},
+        })
+        assert response.status_code == 200, response.text
+        text = response.json()["result"]["contents"][0]["text"]
+        assert expected in text, text
+        assert "beta_only" not in text, text
+
+    response = await client.post("/mcp/", headers=headers, json={
+        "jsonrpc": "2.0", "id": 12, "method": "resources/read",
+        "params": {"uri": f"{uri}?workspace={foreign.id}"},
+    })
+    assert response.status_code == 200, response.text
+    denied = response.json()
+    assert denied["error"]["message"] == "404: Repository not found", denied
+
+    response = await client.post("/mcp/", headers=headers, json={
+        "jsonrpc": "2.0", "id": 13, "method": "resources/read", "params": {"uri": uri},
+    })
+    assert response.status_code == 200, response.text
+    text = response.json()["result"]["contents"][0]["text"]
+    assert expected in text, text
+    assert "beta_only" not in text, text
+
+
+@pytest.mark.parametrize("http_cancel", [False, True])
+@pytest.mark.parametrize("profile,reason", [
+    pytest.param("unknown-profile", "profile must be daily, full or lean", id="unknown"),
+    pytest.param(
+        "lean", "lean is an experimental local profile; remote profiles are daily or full",
+        id="remote-lean",
+    ),
+])
+async def test_native_http_invalid_profiles_are_rejected(
+    native_http_client, http_cancel, profile, reason
+):
+    client, headers = native_http_client
+    invalid_headers = {**headers, "X-Attocode-Profile": profile}
+    requests = [
+        ("tools/list", {}, "tools"),
+        ("resources/templates/list", {}, "resourceTemplates"),
+        ("resources/read", {"uri": "attocode://project/helper.py"}, "contents"),
+    ]
+    for index, (method, params, result_key) in enumerate(requests):
+        body = {"jsonrpc": "2.0", "id": 20 + index * 2, "method": method, "params": params}
+        response = await client.post("/mcp/", headers=invalid_headers, json=body)
+        assert response.status_code == 200, response.text
+        rejected = response.json()
+        assert rejected["error"]["message"] == reason, rejected
+
+        response = await client.post("/mcp/", headers=headers, json={**body, "id": body["id"] + 1})
+        assert response.status_code == 200, response.text
+        assert response.json()["result"][result_key], response.text
