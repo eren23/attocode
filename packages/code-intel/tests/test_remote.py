@@ -349,7 +349,7 @@ def native_http_session(team, monkeypatch, tmp_path, http_cancel):
                 })
                 assert response.status_code == 200, response.text
                 assert response.json()["result"]["serverInfo"]["name"] == "attocode-code-intel"
-                yield client, headers
+                yield client, headers, transport
         finally:
             await transport.gateway.close()
 
@@ -360,7 +360,7 @@ def native_http_session(team, monkeypatch, tmp_path, http_cancel):
 async def test_native_http_auth_profiles_resources_and_legacy_knowledge(
     team, native_http_session, http_cancel
 ):
-    async with native_http_session() as (client, headers):
+    async with native_http_session() as (client, headers, _transport):
         ra, rb = team.repos
         body = {
             "jsonrpc": "2.0",
@@ -438,7 +438,7 @@ async def test_native_http_auth_profiles_resources_and_legacy_knowledge(
 async def test_native_http_resource_reads_are_tenant_scoped(
     team, native_http_session, http_cancel, profile, uri, expected
 ):
-    async with native_http_session() as (client, headers):
+    async with native_http_session() as (client, headers, _transport):
         headers = {**headers, "X-Attocode-Profile": profile}
         own, foreign = team.repos
         for request_id, selected in enumerate((uri, f"{uri}?workspace={own.id}"), 10):
@@ -479,7 +479,7 @@ async def test_native_http_resource_reads_are_tenant_scoped(
 async def test_native_http_invalid_profiles_are_rejected(
     native_http_session, http_cancel, profile, reason
 ):
-    async with native_http_session() as (client, headers):
+    async with native_http_session() as (client, headers, _transport):
         invalid_headers = {**headers, "X-Attocode-Profile": profile}
         requests = [
             ("tools/list", {}, "tools"),
@@ -529,6 +529,10 @@ async def resource_selection_repo(team, tmp_path):
     git("-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "-m", "base fixture")
     base = git("rev-parse", "HEAD")
     git("switch", "-c", "resource-revision")
+    (root / "helper.py").write_text(
+        "def selected_helper(): return 1\n\ndef revision_only(): return 2\n"
+    )
+    git("add", "helper.py")
     git("mv", "base_caller.py", "revision_caller.py")
     git("-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "-m", "revision fixture")
     revision = git("rev-parse", "HEAD")
@@ -557,24 +561,27 @@ async def test_native_http_resources_select_uri_workspace_and_revision(
     native_http_session, resource_selection_repo, http_cancel, profile, resource
 ):
     selected = resource_selection_repo
-    async with native_http_session() as (client, headers):
+    async with native_http_session() as (client, headers, _transport):
         headers = {**headers, "X-Attocode-Profile": profile}
         uri = f"attocode://{resource}?workspace={selected.repo.id}"
         for index, (suffix, commit, caller) in enumerate([
             ("", selected.base, "base_caller.py"),
             ("&revision=resource-revision", selected.revision, "revision_caller.py"),
-            (f"&revision={selected.base}", selected.base, "base_caller.py"),
+            (f"&revision={selected.revision}", selected.revision, "revision_caller.py"),
         ]):
             response = await client.post("/mcp/", headers=headers, json={
                 "jsonrpc": "2.0", "id": 30 + index, "method": "resources/read",
                 "params": {"uri": uri + suffix},
             })
             assert response.status_code == 200, response.text
+            assert "result" in response.json(), response.text
             text = response.json()["result"]["contents"][0]["text"]
             assert "selected_helper" in text, text
             assert str(selected.repo.id) in text, text
             assert commit in text, text
             assert "alpha_only" not in text and "beta_only" not in text, text
+            if resource.startswith("project/"):
+                assert ("revision_only" in text) == (commit == selected.revision), text
             if resource.startswith("symbols/"):
                 assert caller in text, text
                 other = "revision_caller.py" if caller == "base_caller.py" else "base_caller.py"
@@ -587,8 +594,7 @@ async def test_native_http_overlapping_resource_reads_keep_tenant_context(
 ):
     from attocode_intel.api.auth.jwt import create_access_token
 
-    async with native_http_session() as (client, headers):
-        transport = client._transport.app.state.mcp_transport
+    async with native_http_session() as (client, headers, transport):
         original = transport.gateway.resolver
         barrier = asyncio.Barrier(2)
 
@@ -615,6 +621,7 @@ async def test_native_http_overlapping_resource_reads_keep_tenant_context(
         monkeypatch.setattr(transport.gateway, "resolver", original)
         for response, own, foreign in zip(responses, ("alpha_only", "beta_only"), ("beta_only", "alpha_only")):
             assert response.status_code == 200, response.text
+            assert "result" in response.json(), response.text
             text = response.json()["result"]["contents"][0]["text"]
             assert own in text and foreign not in text, text
         import json
