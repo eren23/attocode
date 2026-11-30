@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import math
 import os
 import threading
 import time
@@ -357,7 +358,7 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         self._windows[key] = window = [t for t in window if t > cutoff]
 
         remaining = max(0, rpm - len(window))
-        reset_seconds = int(cutoff + 60 - now) if window else 60
+        reset_seconds = math.ceil(window[0] + 60 - now) if window else 60
 
         if len(window) >= rpm:
             return False, 0, max(1, reset_seconds)
