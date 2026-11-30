@@ -79,7 +79,7 @@ curl -H "Authorization: Bearer my-secret-key" http://localhost:8080/api/v1/proje
 
 ## Configuration
 
-Common environment variables are listed below. The CLI uses its `--host` and `--port` options for the bind address. See [self-hosting](intelligence.md#self-host-the-team-service) for team service configuration.
+These common environment variables configure the server. The CLI uses its `--host` and `--port` options for the bind address. See [self-hosting](intelligence.md#self-host-the-team-service) for team service configuration.
 
 | Variable | Default | Description |
 |----------|---------|-------------|
@@ -505,8 +505,6 @@ docker compose up --build
 # Analyze a specific project
 PROJECT_DIR=/path/to/repo docker compose up --build
 
-# Keep the same key for later starts
-PROJECT_DIR=/path/to/repo docker compose up --build
 ```
 
 ### Volume Mounts
@@ -656,6 +654,7 @@ See [HTTP cancellation](intelligence.md#optional-http-cancellation). Protocol ch
 | Discovery | Active MCP catalog | Active MCP catalog | Swagger `/docs` and ReDoc `/redoc` |
 
 Legacy SSE remains a compatibility transport. New local integrations use stdio, and new remote integrations use native Streamable HTTP MCP.
+
 ## MCP Tools Reference
 
 Tool availability depends on the profile and local/remote mode. Use the [generated tool catalog](intelligence-tools.md) and the `capabilities` operation.
