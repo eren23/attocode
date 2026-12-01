@@ -9,7 +9,14 @@ uv tool install --python 3.12 'attocode-code-intel==0.1.41'
 attocode-code-intel --version
 ```
 
-Restart a self-hosted HTTP service after upgrading its package to load the fix.
+For a self-hosted service, retain its extras during the upgrade:
+
+```sh
+uv tool install --python 3.12 'attocode-code-intel[service]==0.1.41'
+```
+
+Container deployments rebuild or replace their service image.
+Restart the self-hosted HTTP service after upgrading its package to load the fix.
 Reconnect an MCP host separately after updating its package. A CLI version does not identify an existing server process.
 
 ## Rate-limit reset delay
@@ -35,11 +42,11 @@ Shared REST operations use body arguments and ignore the MCP default headers.
 ## Verification and limits
 
 Four ASGI response cases cover allowed requests, denial, oldest-entry expiry, and an empty window. A denied client retries after the advertised wait.
-A prospective hosted check qualified three timing failures and one passing control before the fix. The same four tests pass afterward.
+The [prospective hosted check](https://github.com/eren23/attocode/actions/runs/46512782378) qualified three timing failures and one passing control before the fix. The same four tests pass afterward.
 The exact whole-second retry input remains a separate test follow-up. The current source uses the ceiling calculation.
 
 The maintained HTTP suite contains 24 cases, with seven separate stdio resource-profile cases. They run in combined and Python 3.12/3.13 product cohorts.
-Both candidate verifiers use actual published 0.1.40 as their upgrade baseline. Release gates also cover package/source identity, PostgreSQL, native grammars, real language servers, and macOS wheels.
+The Python 3.12/3.13 candidate verifiers and post-publication verification use published 0.1.40 as their upgrade baseline. Release gates also cover package/source identity, PostgreSQL, native grammars, real language servers, and macOS wheels.
 
 These checks do not establish distributed quotas, restart delivery, native-host UI acceptance, broad concurrency safety, or a performance gain.
 No hosted feature becomes enabled by default. Earlier search/freshness limits remain documented in the previous release notes.
