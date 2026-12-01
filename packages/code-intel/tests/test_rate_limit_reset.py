@@ -16,6 +16,7 @@ from attocode_intel.api import middleware
     pytest.param("denied", True, 1020.5, 429, 0, 40, id="denied"),
     pytest.param("oldest-expired", True, 1060.0, 200, 0, 11, id="oldest-expired"),
     pytest.param("window-empty", True, 1070.25, 200, 1, 60, id="window-empty"),
+    pytest.param("denied-whole-second", True, 1020.0, 429, 0, 40, id="denied-whole-second"),
 ])
 async def test_rate_limit_response_waits_for_oldest_request(
     monkeypatch, record_property, case, prime, now, status, remaining, reset
