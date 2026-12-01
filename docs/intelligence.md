@@ -23,6 +23,9 @@ SSE and the historical CLI commands remain compatibility paths. New installation
 
 ## Daily workflow and result contract
 
+From 0.1.41, service rate-limit responses report the rounded-up wait until the oldest live request expires.
+Admission, configured limits, and service-only activation remain unchanged. See the [0.1.41 release notes](intelligence-0.1.41.md).
+
 From 0.1.40, stdio and native HTTP resource discovery follow the active tool
 profile. Local daily retains project and symbol templates. Local lean exposes
 only guidelines. Full and remote daily/full retain all three templates. Direct

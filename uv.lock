@@ -134,7 +134,7 @@ wheels = [
 
 [[package]]
 name = "attocode-code-intel"
-version = "0.1.40"
+version = "0.1.41"
 source = { editable = "packages/code-intel" }
 dependencies = [
     { name = "aiosqlite" },
