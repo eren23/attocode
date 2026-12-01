@@ -43,6 +43,10 @@ To use the latest source, install from a clone of this repository: `uv tool inst
 
 ## What your agent gets
 
+Version 0.1.41 corrects service rate-limit reset delays and strengthens HTTP resource coverage.
+The HTTP guide explains current installation, authentication, and local/service selection.
+See the [0.1.41 release notes](https://github.com/eren23/attocode/blob/main/docs/intelligence-0.1.41.md) for verification and upgrade instructions.
+
 Version 0.1.40 advertises MCP resource templates only when the selected profile
 includes their backing tools. Local daily retains project and symbol templates.
 Local lean retains the guidelines resource. Full and remote daily/full retain

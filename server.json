@@ -8,13 +8,13 @@
     "source": "github",
     "subfolder": "packages/code-intel"
   },
-  "version": "0.1.40",
+  "version": "0.1.41",
   "packages": [
     {
       "registryType": "pypi",
       "registryBaseUrl": "https://pypi.org",
       "identifier": "attocode-code-intel",
-      "version": "0.1.40",
+      "version": "0.1.41",
       "runtimeHint": "uvx",
       "transport": {
         "type": "stdio"
