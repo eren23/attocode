@@ -1,8 +1,10 @@
 """Opt-in stdio bridge for the authenticated Attocode Streamable HTTP endpoint."""
 from __future__ import annotations
 
+import logging
 import os
 import re
+from contextlib import contextmanager
 from urllib.parse import urlsplit
 
 from mcp import types
@@ -10,6 +12,28 @@ from mcp.server.lowlevel import Server
 from mcp.server.stdio import stdio_server
 
 from attocode_intel._http_session import http_session
+
+
+class _ProxyTransportLogFilter(logging.Filter):
+    def filter(self, record):
+        record.msg = ('HTTP proxy transport failed. Check the endpoint and server configuration.'
+                      if record.levelno >= logging.WARNING else 'HTTP proxy transport status.')
+        record.args = ()
+        record.message = record.msg
+        record.exc_info = record.exc_text = record.stack_info = None
+        return True
+
+
+@contextmanager
+def _redacted_transport_logs():
+    """Redact the SDK transport logger while the bridge runs."""
+    logger = logging.getLogger('mcp.client.streamable_http')
+    redact = _ProxyTransportLogFilter()
+    logger.addFilter(redact)
+    try:
+        yield
+    finally:
+        logger.removeFilter(redact)
 
 
 def validate_proxy_options(url, token_env):
@@ -68,8 +92,9 @@ async def run_proxy(url, *, token_env='ATTOCODE_API_KEY', workspace='', profile=
     headers = {'Authorization': 'Bearer ' + token, 'X-Attocode-Profile': profile}
     if workspace:
         headers['X-Attocode-Workspace'] = workspace
-    async with http_session(url, headers=headers, enable_cancellation=True) as upstream:
-        initialized = await upstream.initialize()
-        server = create_proxy(upstream, initialized)
-        async with stdio_server() as (read, write):
-            await server.run(read, write, server.create_initialization_options())
+    with _redacted_transport_logs():
+        async with http_session(url, headers=headers, enable_cancellation=True) as upstream:
+            initialized = await upstream.initialize()
+            server = create_proxy(upstream, initialized)
+            async with stdio_server() as (read, write):
+                await server.run(read, write, server.create_initialization_options())
