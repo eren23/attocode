@@ -1,8 +1,8 @@
 # Code Intelligence Roadmap
 
-## Current state — 2026-12-01
+## Current state — 2026-12-02
 
-This checkout targets `attocode-code-intel` **0.1.41**. The root agent was
+This checkout targets `attocode-code-intel` **0.1.42**. The root agent was
 retired on 2026-10-16 (PR #222) and is preserved at the `agent-archive-2026-10-16`
 tag. Read the [workstream](intelligence-workstream.md) for release and experiment
 evidence, the [quality guide](intelligence-quality.md) for bounded checks, and the
@@ -28,6 +28,7 @@ authorize another broad run or cloud rental.
 
 | Record | Delivered or diagnosed behavior | Completion evidence / limits |
 | --- | --- | --- |
+| 0.1.42 HTTP proxy diagnostics | Redact SDK transport log payloads during the bridge lifetime | [Release notes](intelligence-0.1.42.md): four CLI cases and three logging controls. Typed protocol behavior stays unchanged. No automatic replay, reconnect or general completion guarantee. |
 | 0.1.41 service reset delay | Report the rounded-up wait until the oldest live request expires | [Release notes](intelligence-0.1.41.md): four ASGI cases and stronger HTTP selection/isolation coverage. Admission and defaults remain unchanged. No distributed-quota or broad concurrency claim. |
 | 0.1.40 resource profile parity | Advertise only templates whose backing operations belong to the active MCP catalog | [Release notes](intelligence-0.1.40.md): seven stdio cases and authenticated remote controls. Direct reads retain profile and repository checks. No discovery-latency or broad transport claim. |
 | 0.1.39 saved trigram restart freshness | Validate saved raw indexes before first reuse after a quiescent reopen, rebuilding changed or unverifiable snapshots | [Release notes](intelligence-0.1.39.md): twelve maintained cases and a bounded no-watch stdio restart witness. Unchanged-cache reuse and ordinary cold behavior are preserved; persistent rebuild failures retain selective fallback scope. No concurrent-mutation or broad latency guarantee. |
