@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [Intelligence 0.1.42] - 2026-12-02
+
+### Fixed
+
+- Redact SDK HTTP transport log payloads during the proxy lifetime. Preserve severity and restore prior filters on exit.
+
+### Changed
+
+- Add HTTP bridge lifecycle and diagnostic controls. Add whole-second coverage for the existing service rate-limit reset delay.
+
 ## [Intelligence 0.1.41] - 2026-12-01
 
 ### Fixed
