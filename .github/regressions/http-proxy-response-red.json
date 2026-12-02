@@ -5,7 +5,7 @@
   "cases": [
     "test_http_proxy_lifecycle::test_proxy_refuses_wrong_authentication",
     "test_http_proxy_lifecycle::test_proxy_survives_upstream_process_replacement",
-    "test_http_proxy_lifecycle::test_proxy_reports_socket_drop_without_replaying_call",
+    "test_http_proxy_lifecycle::test_proxy_socket_drop_does_not_replay_call",
     "test_http_proxy_lifecycle::test_proxy_redacts_malformed_upstream_response"
   ],
   "failures": {

@@ -38,6 +38,7 @@ class Peer:
             stdout=asyncio.subprocess.PIPE, stderr=self.stderr,
             env={**os.environ, 'ATTOCODE_LIFECYCLE_TEST_TOKEN': TOKEN})
         raw = await asyncio.wait_for(self.process.stdout.readline(), 10)
+        (self.rig.root / ('peer-' + self.epoch + '-ready.json')).write_bytes(raw)
         ready = json.loads(raw)
         assert ready['pid'] == self.process.pid and ready['epoch'] == self.epoch
         self.port = ready['port']
@@ -172,9 +173,9 @@ class Rig:
             await bridge.close()
         for peer in reversed(self.peers):
             await peer.close()
-        report = {'peers': [{'pid': p.process.pid, 'epoch': p.epoch, 'returncode': p.process.returncode,
+        report = {'peers': [{'pid': getattr(p.process, 'pid', None), 'epoch': p.epoch, 'returncode': getattr(p.process, 'returncode', None),
                              'forced': p.forced} for p in self.peers],
-                  'bridges': [{'pid': b.process.pid, 'label': b.label, 'returncode': b.process.returncode,
+                  'bridges': [{'pid': getattr(b.process, 'pid', None), 'label': b.label, 'returncode': getattr(b.process, 'returncode', None),
                                'forced': b.forced, 'pump_error': b.pump_error} for b in self.bridges]}
         (self.root / 'cleanup.json').write_text(json.dumps(report, indent=2) + '\n')
         output = Path(os.environ.get('QUALITY_HTTP_LIFECYCLE_TRACE_DIR', 'quality-artifacts/http-proxy-lifecycle')) / self.name
