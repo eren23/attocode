@@ -3,8 +3,8 @@ from __future__ import annotations
 
 import logging
 import os
-from contextlib import contextmanager
 import re
+from contextlib import contextmanager
 from urllib.parse import urlsplit
 
 from mcp import types
