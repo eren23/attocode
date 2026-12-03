@@ -43,7 +43,8 @@ To use the latest source, install from a clone of this repository: `uv tool inst
 
 ## What your agent gets
 
-Version 0.1.42 redacts SDK HTTP transport diagnostics and adds bridge lifecycle coverage.
+Version 0.1.42 redacts `mcp.client.streamable_http` log payloads while the opt-in `mcp-proxy` bridge runs.
+It also adds test coverage for bridge lifecycle and diagnostics.
 Typed results, protocol errors and cancellation remain unchanged.
 See the [0.1.42 release notes](https://github.com/eren23/attocode/blob/main/docs/intelligence-0.1.42.md) for verification and upgrade instructions.
 
