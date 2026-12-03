@@ -11,11 +11,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- Redact SDK HTTP transport log payloads during the proxy lifetime. Preserve severity and restore prior filters on exit.
+- Redact `mcp.client.streamable_http` log payloads while the stdio-to-HTTP client bridge runs. Preserve severity and remove the owned filter on exit.
 
 ### Changed
 
-- Add HTTP bridge lifecycle and diagnostic controls. Add whole-second coverage for the existing service rate-limit reset delay.
+- Add tests for stdio-to-HTTP client bridge lifecycle and diagnostic redaction. Add whole-second test coverage for the existing service rate-limit reset delay.
 
 ## [Intelligence 0.1.41] - 2026-12-01
 

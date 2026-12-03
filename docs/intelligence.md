@@ -23,7 +23,7 @@ SSE and the historical CLI commands remain compatibility paths. New installation
 
 ## Daily workflow and result contract
 
-From 0.1.42, the HTTP proxy redacts SDK transport log payloads during its lifetime.
+From 0.1.42, the opt-in stdio-to-HTTP client bridge redacts `mcp.client.streamable_http` log payloads while the bridge runs.
 Typed results, protocol errors and cancellation remain unchanged. See the [0.1.42 release notes](intelligence-0.1.42.md).
 
 From 0.1.41, service rate-limit responses report the rounded-up wait until the oldest live request expires.
