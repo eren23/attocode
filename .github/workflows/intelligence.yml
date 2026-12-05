@@ -185,19 +185,59 @@ jobs:
           retention-days: 7
           path: quality-artifacts/
   dashboard:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v7
+        with:
+          python-version: '3.12'
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
           cache: npm
           cache-dependency-path: frontend/package-lock.json
+      - run: uv sync --locked --package attocode-code-intel --extra service
+      - run: uv run --no-sync python frontend/e2e/write-api-key-fixture.py
       - run: npm ci --ignore-scripts
+        working-directory: frontend
+      - run: npx playwright install --with-deps chromium
         working-directory: frontend
       - run: npm run build
         working-directory: frontend
+      - name: Verify the dashboard API key contract in Chromium
+        working-directory: frontend
+        run: |
+          npm run test:e2e
+          python3 - <<'PY'
+          import json, pathlib
+          report = json.loads(pathlib.Path('test-results/results.json').read_text())
+          specs = []
+          def collect(suite):
+              specs.extend(suite.get('specs', []))
+              for child in suite.get('suites', []): collect(child)
+          for suite in report['suites']: collect(suite)
+          expected = {'new API key is displayed and copied', 'read scope is the creation default',
+                      'knowledge write requires the explicit checkbox', 'revoking a listed key removes its row'}
+          assert not report.get('errors')
+          assert len(specs) == 4 and {s['title'] for s in specs} == expected
+          for spec in specs:
+              assert len(spec['tests']) == 1
+              results = spec['tests'][0]['results']
+              assert len(results) == 1 and results[0]['status'] == 'passed'
+              assert not results[0].get('errors')
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dashboard-api-key-contract
+          path: |
+            frontend/test-results/
+            frontend/e2e/.fixtures/
+          include-hidden-files: true
+          if-no-files-found: error
   image:
     runs-on: ubuntu-latest
     timeout-minutes: 15

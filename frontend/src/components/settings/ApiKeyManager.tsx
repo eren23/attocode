@@ -38,7 +38,7 @@ export function ApiKeyManager({ orgId }: { orgId: string }) {
         body: JSON.stringify({ name: keyName, scopes: knowledgeWrite ? ["intelligence:read", "intelligence:write"] : ["intelligence:read"] }),
       }),
     onSuccess: (data) => {
-      setNewKey(data.key);
+      setNewKey(data.plaintext_key);
       setName("");
       qc.invalidateQueries({ queryKey: ["api-keys", orgId] });
     },
