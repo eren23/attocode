@@ -86,7 +86,7 @@ export interface ApiKeyResponse {
 export interface ApiKeyCreateResponse {
   id: string;
   name: string;
-  key: string;
+  plaintext_key: string;
   key_prefix: string;
   scopes: string[];
   created_at: string;

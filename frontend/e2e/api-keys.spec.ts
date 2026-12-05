@@ -64,7 +64,7 @@ test("new API key is displayed and copied", async ({ page }) => {
   await expect(key, "REGRESSION: newly created API key is visible").toHaveText(fixtures.created.plaintext_key);
   await key.locator("..").getByRole("button").click();
   await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(fixtures.created.plaintext_key);
-  const storage = await page.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage }));
+  const storage = await page.evaluate(() => JSON.stringify({ local: { ...localStorage }, session: { ...sessionStorage } }));
   expect(storage).not.toContain(fixtures.created.plaintext_key);
   await page.reload();
   await page.getByRole("tab", { name: "API Keys", exact: true }).click();
