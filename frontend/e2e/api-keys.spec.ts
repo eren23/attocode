@@ -4,11 +4,18 @@ import { expect, test, type Page } from "@playwright/test";
 const fixtures = JSON.parse(readFileSync(new URL("./.fixtures/api-keys.json", import.meta.url), "utf8"));
 const orgId = "00000000-0000-4000-8000-000000000001";
 const endpoint = `/api/v1/orgs/${orgId}/api-keys`;
+const unexpectedRequests = new WeakMap<Page, string[]>();
+
+test.afterEach(async ({ page }) => {
+  expect(unexpectedRequests.get(page) ?? [], "No unexpected API request").toEqual([]);
+});
 
 async function openKeys(page: Page) {
   const posts: { name: string; scopes: string[] }[] = [];
   const deletes: string[] = [];
   let listed = structuredClone(fixtures.listed);
+  const unexpected: string[] = [];
+  unexpectedRequests.set(page, unexpected);
   await page.addInitScript(() => localStorage.setItem("aci_access_token", "synthetic-browser-session"));
   await page.route("**/api/**", async (route) => {
     const request = route.request();
@@ -20,7 +27,7 @@ async function openKeys(page: Page) {
       } else {
         await route.fulfill({ json: listed });
       }
-    } else if (path === `${endpoint}/${fixtures.created.id}` && request.method() === "DELETE") {
+    } else if (path === `${endpoint}/${fixtures.listed.keys[0].id}` && request.method() === "DELETE") {
       deletes.push(path);
       listed = { ...listed, keys: [], total: 0 };
       await route.fulfill({ json: { detail: "API key revoked" } });
@@ -33,7 +40,8 @@ async function openKeys(page: Page) {
     } else if (path === `/api/v1/orgs/${orgId}/members`) {
       await route.fulfill({ json: { members: [], total: 0 } });
     } else {
-      throw new Error(`Unexpected API request: ${request.method()} ${path}`);
+      unexpected.push(`${request.method()} ${path}`);
+      await route.abort();
     }
   });
   await page.goto(`/orgs/${orgId}/settings`);
@@ -56,6 +64,8 @@ test("new API key is displayed and copied", async ({ page }) => {
   await expect(key, "REGRESSION: newly created API key is visible").toHaveText(fixtures.created.plaintext_key);
   await key.locator("..").getByRole("button").click();
   await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(fixtures.created.plaintext_key);
+  const storage = await page.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage }));
+  expect(storage).not.toContain(fixtures.created.plaintext_key);
   await page.reload();
   await page.getByRole("tab", { name: "API Keys", exact: true }).click();
   await expect(page.getByRole("cell", { name: "browser fixture", exact: true })).toBeVisible();
@@ -80,6 +90,6 @@ test("revoking a listed key removes its row", async ({ page }) => {
   const row = page.getByRole("row").filter({ has: page.getByRole("cell", { name: "browser fixture", exact: true }) });
   await row.getByRole("button").click();
   await expect(row).toHaveCount(0);
-  expect(deletes).toEqual([`${endpoint}/${fixtures.created.id}`]);
+  expect(deletes).toEqual([`${endpoint}/${fixtures.listed.keys[0].id}`]);
   await expect(page.locator("code")).toHaveCount(0);
 });

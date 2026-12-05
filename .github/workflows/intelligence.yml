@@ -55,6 +55,7 @@ jobs:
               if spec['title'] == 'new API key is displayed and copied':
                   assert result['status'] == 'failed', result
                   assert 'REGRESSION: newly created API key is visible' in result['error']['message']
+                  assert 'element(s) not found' in result['error']['message']
               else:
                   assert result['status'] == 'passed', result
           pathlib.Path('test-results/qualified-red.json').write_text(json.dumps({'qualified': True, 'failed': 1, 'passed': 3}))

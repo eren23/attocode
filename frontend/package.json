@@ -54,6 +54,7 @@
     "tailwind-merge": "^3.0.2"
   },
   "devDependencies": {
+    "@playwright/test": "1.58.2",
     "@tailwindcss/vite": "^4.0.0",
     "@types/d3": "^7.4.3",
     "@types/react": "^19.0.0",
@@ -62,7 +63,6 @@
     "openapi-typescript": "^7.6.1",
     "tailwindcss": "^4.0.0",
     "typescript": "^5.7.0",
-    "vite": "^6.2.0",
-    "@playwright/test": "1.58.2"
+    "vite": "^6.2.0"
   }
 }
