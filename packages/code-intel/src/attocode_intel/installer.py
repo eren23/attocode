@@ -41,6 +41,8 @@ from typing import Any
 
 import tomli_w
 
+from attocode_intel import _standard_json as standard
+
 # ---------------------------------------------------------------------------
 # Target constants
 # ---------------------------------------------------------------------------
@@ -251,17 +253,7 @@ def resolve_install_spec(target: str, project_dir: str = ".", scope: str = "loca
         return _unsupported_spec(target, scope, f"Unknown target '{target}'.")
 
     if target in _JSON_CONFIG_TARGETS:
-        config_dirs = {
-            "cursor": ".cursor",
-            "windsurf": ".windsurf",
-            "vscode": ".vscode",
-            "roo-code": ".roo",
-            "trae": ".trae",
-            "kiro": os.path.join(".kiro", "settings"),
-            "firebase": ".idx",
-            "continue": ".continue",
-        }
-        config_path = project_root / config_dirs[target] / "mcp.json"
+        config_path = project_root / standard.EDITOR_DIRS[target] / "mcp.json"
         data = _read_json_file(config_path)
         entry = data.get("mcpServers", {}).get("attocode-code-intel") if data else None
         if not isinstance(entry, dict):
@@ -548,44 +540,7 @@ def install_json_config(
     Returns:
         True if installation succeeded.
     """
-    config_dirs = {
-        "cursor": ".cursor",
-        "windsurf": ".windsurf",
-        "vscode": ".vscode",
-        "roo-code": ".roo",
-        "trae": ".trae",
-        "kiro": os.path.join(".kiro", "settings"),
-        "firebase": ".idx",
-        "continue": ".continue",
-    }
-
-    config_dir = config_dirs.get(target)
-    if not config_dir:
-        print(f"Error: Unknown target '{target}'", file=sys.stderr)
-        return False
-
-    config_path = Path(project_dir) / config_dir / "mcp.json"
-    config_path.parent.mkdir(parents=True, exist_ok=True)
-
-    # Load existing config or start fresh
-    existing: dict = {}
-    if config_path.exists():
-        import contextlib
-        with contextlib.suppress(json.JSONDecodeError, OSError):
-            existing = json.loads(config_path.read_text(encoding="utf-8"))
-
-    servers = existing.setdefault("mcpServers", {})
-    servers["attocode-code-intel"] = _build_server_entry(
-        project_dir,
-        vscode_cursor_stdio=True,
-    )
-
-    config_path.write_text(
-        json.dumps(existing, indent=2) + "\n",
-        encoding="utf-8",
-    )
-    print(f"Installed attocode-code-intel into {config_path}")
-    return True
+    return standard.install(standard.ProjectEditor(target), project_dir, _build_server_entry)
 
 
 def uninstall_claude(scope: str = "local") -> bool:
@@ -612,42 +567,7 @@ def uninstall_claude(scope: str = "local") -> bool:
 
 def uninstall_json_config(target: str, project_dir: str = ".") -> bool:
     """Uninstall from a project-scoped ``mcp.json`` target."""
-    config_dirs = {
-        "cursor": ".cursor",
-        "windsurf": ".windsurf",
-        "vscode": ".vscode",
-        "roo-code": ".roo",
-        "trae": ".trae",
-        "kiro": os.path.join(".kiro", "settings"),
-        "firebase": ".idx",
-        "continue": ".continue",
-    }
-
-    config_dir = config_dirs.get(target)
-    if not config_dir:
-        print(f"Error: Unknown target '{target}'", file=sys.stderr)
-        return False
-
-    config_path = Path(project_dir) / config_dir / "mcp.json"
-    if not config_path.exists():
-        print(f"No config found at {config_path}")
-        return True
-
-    try:
-        existing = json.loads(config_path.read_text(encoding="utf-8"))
-    except (json.JSONDecodeError, OSError):
-        return True
-
-    servers = existing.get("mcpServers", {})
-    if "attocode-code-intel" in servers:
-        del servers["attocode-code-intel"]
-        config_path.write_text(
-            json.dumps(existing, indent=2) + "\n",
-            encoding="utf-8",
-        )
-        print(f"Removed attocode-code-intel from {config_path}")
-
-    return True
+    return standard.uninstall(standard.ProjectEditor(target), project_dir)
 
 
 def install_codex(project_dir: str = ".", scope: str = "local") -> bool:
@@ -784,72 +704,25 @@ def _get_user_config_dir(app: str) -> Path | None:
 # ---------------------------------------------------------------------------
 
 
+def _desktop_file(app: str, label: str, filename: str) -> standard.UserClient:
+    directory = _get_user_config_dir(app)
+    if directory is None:
+        print(f"Error: {label} config path not supported on {platform.system()}", file=sys.stderr)
+        return standard.UserClient(None)
+    return standard.UserClient(directory / filename)
+
+
 def install_claude_desktop(project_dir: str = ".") -> bool:
     """Install into Claude Desktop via ``claude_desktop_config.json``.
 
     Returns True if installation succeeded.
     """
-    config_dir = _get_user_config_dir("claude-desktop")
-    if config_dir is None:
-        print(
-            f"Error: Claude Desktop config path not supported on {platform.system()}",
-            file=sys.stderr,
-        )
-        return False
-
-    config_path = config_dir / "claude_desktop_config.json"
-    config_path.parent.mkdir(parents=True, exist_ok=True)
-
-    existing: dict = {}
-    if config_path.exists():
-        import contextlib
-        with contextlib.suppress(json.JSONDecodeError, OSError):
-            existing = json.loads(config_path.read_text(encoding="utf-8"))
-
-    # Omit --project when no explicit project was given, so the server
-    # dynamically uses whatever directory the host runs it from.
-    effective_dir = None if project_dir == "." else project_dir
-    servers = existing.setdefault("mcpServers", {})
-    servers["attocode-code-intel"] = _build_server_entry(effective_dir)
-
-    config_path.write_text(
-        json.dumps(existing, indent=2) + "\n",
-        encoding="utf-8",
-    )
-    print(f"Installed attocode-code-intel into {config_path}")
-    return True
+    return standard.install(_desktop_file("claude-desktop", "Claude Desktop", "claude_desktop_config.json"), project_dir, _build_server_entry)
 
 
 def uninstall_claude_desktop() -> bool:
     """Uninstall from Claude Desktop."""
-    config_dir = _get_user_config_dir("claude-desktop")
-    if config_dir is None:
-        print(
-            f"Error: Claude Desktop config path not supported on {platform.system()}",
-            file=sys.stderr,
-        )
-        return False
-
-    config_path = config_dir / "claude_desktop_config.json"
-    if not config_path.exists():
-        print(f"No config found at {config_path}")
-        return True
-
-    try:
-        existing = json.loads(config_path.read_text(encoding="utf-8"))
-    except (json.JSONDecodeError, OSError):
-        return True
-
-    servers = existing.get("mcpServers", {})
-    if "attocode-code-intel" in servers:
-        del servers["attocode-code-intel"]
-        config_path.write_text(
-            json.dumps(existing, indent=2) + "\n",
-            encoding="utf-8",
-        )
-        print(f"Removed attocode-code-intel from {config_path}")
-
-    return True
+    return standard.uninstall(_desktop_file("claude-desktop", "Claude Desktop", "claude_desktop_config.json"))
 
 
 # ---------------------------------------------------------------------------
@@ -862,67 +735,12 @@ def install_cline(project_dir: str = ".") -> bool:
 
     Returns True if installation succeeded.
     """
-    config_dir = _get_user_config_dir("cline")
-    if config_dir is None:
-        print(
-            f"Error: Cline config path not supported on {platform.system()}",
-            file=sys.stderr,
-        )
-        return False
-
-    config_path = config_dir / "cline_mcp_settings.json"
-    config_path.parent.mkdir(parents=True, exist_ok=True)
-
-    existing: dict = {}
-    if config_path.exists():
-        import contextlib
-        with contextlib.suppress(json.JSONDecodeError, OSError):
-            existing = json.loads(config_path.read_text(encoding="utf-8"))
-
-    # Omit --project when no explicit project was given, so the server
-    # dynamically uses whatever directory the host runs it from.
-    effective_dir = None if project_dir == "." else project_dir
-    servers = existing.setdefault("mcpServers", {})
-    servers["attocode-code-intel"] = _build_server_entry(effective_dir)
-
-    config_path.write_text(
-        json.dumps(existing, indent=2) + "\n",
-        encoding="utf-8",
-    )
-    print(f"Installed attocode-code-intel into {config_path}")
-    return True
+    return standard.install(_desktop_file("cline", "Cline", "cline_mcp_settings.json"), project_dir, _build_server_entry)
 
 
 def uninstall_cline() -> bool:
     """Uninstall from Cline."""
-    config_dir = _get_user_config_dir("cline")
-    if config_dir is None:
-        print(
-            f"Error: Cline config path not supported on {platform.system()}",
-            file=sys.stderr,
-        )
-        return False
-
-    config_path = config_dir / "cline_mcp_settings.json"
-    if not config_path.exists():
-        print(f"No config found at {config_path}")
-        return True
-
-    try:
-        existing = json.loads(config_path.read_text(encoding="utf-8"))
-    except (json.JSONDecodeError, OSError):
-        return True
-
-    servers = existing.get("mcpServers", {})
-    if "attocode-code-intel" in servers:
-        del servers["attocode-code-intel"]
-        config_path.write_text(
-            json.dumps(existing, indent=2) + "\n",
-            encoding="utf-8",
-        )
-        print(f"Removed attocode-code-intel from {config_path}")
-
-    return True
+    return standard.uninstall(_desktop_file("cline", "Cline", "cline_mcp_settings.json"))
 
 
 # ---------------------------------------------------------------------------
@@ -1098,56 +916,12 @@ def install_gemini(project_dir: str = ".", scope: str = "local") -> bool:
         project_dir: Path to the project to index.
         scope: "local" (project) or "user" (global).
     """
-    if scope == "user":
-        config_path = Path.home() / ".gemini" / "settings.json"
-    else:
-        config_path = Path(project_dir) / ".gemini" / "settings.json"
-
-    config_path.parent.mkdir(parents=True, exist_ok=True)
-
-    existing: dict = {}
-    if config_path.exists():
-        import contextlib
-        with contextlib.suppress(json.JSONDecodeError, OSError):
-            existing = json.loads(config_path.read_text(encoding="utf-8"))
-
-    servers = existing.setdefault("mcpServers", {})
-    servers["attocode-code-intel"] = _build_server_entry(project_dir)
-
-    config_path.write_text(
-        json.dumps(existing, indent=2) + "\n",
-        encoding="utf-8",
-    )
-    print(f"Installed attocode-code-intel into {config_path}")
-    return True
+    return standard.install(standard.ScopedClient(".gemini/settings.json", scope), project_dir, _build_server_entry)
 
 
 def uninstall_gemini(project_dir: str = ".", scope: str = "local") -> bool:
     """Uninstall from Gemini CLI."""
-    if scope == "user":
-        config_path = Path.home() / ".gemini" / "settings.json"
-    else:
-        config_path = Path(project_dir) / ".gemini" / "settings.json"
-
-    if not config_path.exists():
-        print(f"No config found at {config_path}")
-        return True
-
-    try:
-        existing = json.loads(config_path.read_text(encoding="utf-8"))
-    except (json.JSONDecodeError, OSError):
-        return True
-
-    servers = existing.get("mcpServers", {})
-    if "attocode-code-intel" in servers:
-        del servers["attocode-code-intel"]
-        config_path.write_text(
-            json.dumps(existing, indent=2) + "\n",
-            encoding="utf-8",
-        )
-        print(f"Removed attocode-code-intel from {config_path}")
-
-    return True
+    return standard.uninstall(standard.ScopedClient(".gemini/settings.json", scope), project_dir)
 
 
 # ---------------------------------------------------------------------------
@@ -1157,52 +931,12 @@ def uninstall_gemini(project_dir: str = ".", scope: str = "local") -> bool:
 
 def install_amazonq(project_dir: str = ".") -> bool:
     """Install into Amazon Q Developer via ``~/.aws/amazonq/mcp.json``."""
-    config_path = Path.home() / ".aws" / "amazonq" / "mcp.json"
-    config_path.parent.mkdir(parents=True, exist_ok=True)
-
-    existing: dict = {}
-    if config_path.exists():
-        import contextlib
-        with contextlib.suppress(json.JSONDecodeError, OSError):
-            existing = json.loads(config_path.read_text(encoding="utf-8"))
-
-    # Omit --project when no explicit project was given, so the server
-    # dynamically uses whatever directory the host runs it from.
-    effective_dir = None if project_dir == "." else project_dir
-    servers = existing.setdefault("mcpServers", {})
-    servers["attocode-code-intel"] = _build_server_entry(effective_dir)
-
-    config_path.write_text(
-        json.dumps(existing, indent=2) + "\n",
-        encoding="utf-8",
-    )
-    print(f"Installed attocode-code-intel into {config_path}")
-    return True
+    return standard.install(standard.UserClient(Path.home() / ".aws/amazonq/mcp.json"), project_dir, _build_server_entry)
 
 
 def uninstall_amazonq() -> bool:
     """Uninstall from Amazon Q Developer."""
-    config_path = Path.home() / ".aws" / "amazonq" / "mcp.json"
-
-    if not config_path.exists():
-        print(f"No config found at {config_path}")
-        return True
-
-    try:
-        existing = json.loads(config_path.read_text(encoding="utf-8"))
-    except (json.JSONDecodeError, OSError):
-        return True
-
-    servers = existing.get("mcpServers", {})
-    if "attocode-code-intel" in servers:
-        del servers["attocode-code-intel"]
-        config_path.write_text(
-            json.dumps(existing, indent=2) + "\n",
-            encoding="utf-8",
-        )
-        print(f"Removed attocode-code-intel from {config_path}")
-
-    return True
+    return standard.uninstall(standard.UserClient(Path.home() / ".aws/amazonq/mcp.json"))
 
 
 # ---------------------------------------------------------------------------
@@ -1212,52 +946,12 @@ def uninstall_amazonq() -> bool:
 
 def install_copilot_cli(project_dir: str = ".") -> bool:
     """Install into GitHub Copilot CLI via ``~/.copilot/mcp-config.json``."""
-    config_path = Path.home() / ".copilot" / "mcp-config.json"
-    config_path.parent.mkdir(parents=True, exist_ok=True)
-
-    existing: dict = {}
-    if config_path.exists():
-        import contextlib
-        with contextlib.suppress(json.JSONDecodeError, OSError):
-            existing = json.loads(config_path.read_text(encoding="utf-8"))
-
-    # Omit --project when no explicit project was given, so the server
-    # dynamically uses whatever directory the host runs it from.
-    effective_dir = None if project_dir == "." else project_dir
-    servers = existing.setdefault("mcpServers", {})
-    servers["attocode-code-intel"] = _build_server_entry(effective_dir)
-
-    config_path.write_text(
-        json.dumps(existing, indent=2) + "\n",
-        encoding="utf-8",
-    )
-    print(f"Installed attocode-code-intel into {config_path}")
-    return True
+    return standard.install(standard.UserClient(Path.home() / ".copilot/mcp-config.json"), project_dir, _build_server_entry)
 
 
 def uninstall_copilot_cli() -> bool:
     """Uninstall from GitHub Copilot CLI."""
-    config_path = Path.home() / ".copilot" / "mcp-config.json"
-
-    if not config_path.exists():
-        print(f"No config found at {config_path}")
-        return True
-
-    try:
-        existing = json.loads(config_path.read_text(encoding="utf-8"))
-    except (json.JSONDecodeError, OSError):
-        return True
-
-    servers = existing.get("mcpServers", {})
-    if "attocode-code-intel" in servers:
-        del servers["attocode-code-intel"]
-        config_path.write_text(
-            json.dumps(existing, indent=2) + "\n",
-            encoding="utf-8",
-        )
-        print(f"Removed attocode-code-intel from {config_path}")
-
-    return True
+    return standard.uninstall(standard.UserClient(Path.home() / ".copilot/mcp-config.json"))
 
 
 # ---------------------------------------------------------------------------
@@ -1272,56 +966,12 @@ def install_junie(project_dir: str = ".", scope: str = "local") -> bool:
         project_dir: Path to the project to index.
         scope: "local" (project) or "user" (global).
     """
-    if scope == "user":
-        config_path = Path.home() / ".junie" / "mcp" / "mcp.json"
-    else:
-        config_path = Path(project_dir) / ".junie" / "mcp" / "mcp.json"
-
-    config_path.parent.mkdir(parents=True, exist_ok=True)
-
-    existing: dict = {}
-    if config_path.exists():
-        import contextlib
-        with contextlib.suppress(json.JSONDecodeError, OSError):
-            existing = json.loads(config_path.read_text(encoding="utf-8"))
-
-    servers = existing.setdefault("mcpServers", {})
-    servers["attocode-code-intel"] = _build_server_entry(project_dir)
-
-    config_path.write_text(
-        json.dumps(existing, indent=2) + "\n",
-        encoding="utf-8",
-    )
-    print(f"Installed attocode-code-intel into {config_path}")
-    return True
+    return standard.install(standard.ScopedClient(".junie/mcp/mcp.json", scope), project_dir, _build_server_entry)
 
 
 def uninstall_junie(project_dir: str = ".", scope: str = "local") -> bool:
     """Uninstall from Junie."""
-    if scope == "user":
-        config_path = Path.home() / ".junie" / "mcp" / "mcp.json"
-    else:
-        config_path = Path(project_dir) / ".junie" / "mcp" / "mcp.json"
-
-    if not config_path.exists():
-        print(f"No config found at {config_path}")
-        return True
-
-    try:
-        existing = json.loads(config_path.read_text(encoding="utf-8"))
-    except (json.JSONDecodeError, OSError):
-        return True
-
-    servers = existing.get("mcpServers", {})
-    if "attocode-code-intel" in servers:
-        del servers["attocode-code-intel"]
-        config_path.write_text(
-            json.dumps(existing, indent=2) + "\n",
-            encoding="utf-8",
-        )
-        print(f"Removed attocode-code-intel from {config_path}")
-
-    return True
+    return standard.uninstall(standard.ScopedClient(".junie/mcp/mcp.json", scope), project_dir)
 
 
 # ---------------------------------------------------------------------------
@@ -1668,7 +1318,7 @@ def print_manual_instructions(target: str, project_dir: str = ".") -> bool:
 
 
 #: Targets handled by the generic ``install_json_config()`` function.
-_JSON_CONFIG_TARGETS = ("cursor", "windsurf", "vscode", "roo-code", "trae", "kiro", "firebase", "continue")
+_JSON_CONFIG_TARGETS = tuple(standard.EDITOR_DIRS)
 
 
 def install(target: str, project_dir: str = ".", scope: str = "local") -> bool:

@@ -31,6 +31,17 @@ jobs:
         run: uv run --no-sync python -m pytest -c packages/code-intel/pyproject.toml --confcutdir=packages/code-intel/tests packages/code-intel/tests/unit -p eval.quality.no_agent -q --junitxml=quality-artifacts/engine.xml
       - name: Lint migrated tests and workspace checks
         run: uv run --no-sync ruff check packages/code-intel/tests/unit packages/code-intel/tests/integration eval/quality scripts/check_pack_licenses.py
+      - name: Check types and complexity of adopted Python modules
+        if: matrix.python-version == '3.12'
+        run: |
+          trap 'echo "::error::Check the reported type or control flow. Narrow input types and consolidate repeated decisions."' ERR
+          export MYPYPATH=packages/code-intel/src
+          uv run --no-sync mypy --strict --follow-imports=silent -c 'from attocode_intel.installer import _build_server_entry; from attocode_intel._standard_json import BuildEntry; builder: BuildEntry = _build_server_entry'
+          for module in packages/code-intel/src/attocode_intel/_standard_json.py; do
+            uv run --no-sync ruff check --preview --select C901,PLR1702 --config 'lint.pylint.max-nested-blocks=3' "$module"
+            uv run --no-sync mypy --strict --follow-imports=silent "$module"
+            uvx --from complexipy==9.0.0 complexipy "$module" --max-complexity-allowed 15
+          done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
