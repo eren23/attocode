@@ -37,7 +37,7 @@ jobs:
           trap 'echo "::error::Check the reported type or control flow. Narrow input types and consolidate repeated decisions."' ERR
           export MYPYPATH=packages/code-intel/src
           uv run --no-sync mypy --strict --follow-imports=silent -c 'from attocode_intel.installer import _build_server_entry; from attocode_intel._standard_json import BuildEntry; builder: BuildEntry = _build_server_entry'
-          for module in packages/code-intel/src/attocode_intel/_standard_json.py; do
+          for module in packages/code-intel/src/attocode_intel/{_standard_json,_graph_predicate}.py; do
             uv run --no-sync ruff check --preview --select C901,PLR1702 --config 'lint.pylint.max-nested-blocks=3' "$module"
             uv run --no-sync mypy --strict --follow-imports=silent "$module"
             uvx --from complexipy==9.0.0 complexipy "$module" --max-complexity-allowed 15
