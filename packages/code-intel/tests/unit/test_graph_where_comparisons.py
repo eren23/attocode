@@ -1,6 +1,5 @@
 """Graph WHERE predicates preserve numeric coercion and text fallbacks."""
 import pytest
-
 from attocode_intel.graph_query_parser import GraphQueryExecutor
 
 

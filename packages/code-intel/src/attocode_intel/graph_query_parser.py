@@ -19,6 +19,8 @@ from collections import deque
 from dataclasses import dataclass, field
 from typing import Any
 
+from attocode_intel._graph_predicate import matches_condition
+
 
 # ---------------------------------------------------------------------------
 # AST dataclasses
@@ -673,56 +675,7 @@ class GraphQueryExecutor:
 
         return result
 
-    @staticmethod
-    def _eval_condition(field_val: Any, operator: str, raw_value: str) -> bool:
-        """Evaluate a single comparison condition."""
-        if operator == "LIKE":
-            # LIKE uses fnmatch-style globbing
-            return fnmatch.fnmatch(str(field_val), raw_value)
-
-        # Try numeric comparison
-        if isinstance(field_val, (int, float)):
-            try:
-                cmp_val = float(raw_value)
-            except ValueError:
-                return str(field_val) == raw_value
-            if operator == "=":
-                return field_val == cmp_val
-            if operator == "!=":
-                return field_val != cmp_val
-            if operator == ">":
-                return field_val > cmp_val
-            if operator == "<":
-                return field_val < cmp_val
-            if operator == ">=":
-                return field_val >= cmp_val
-            if operator == "<=":
-                return field_val <= cmp_val
-
-        # Boolean comparison
-        if isinstance(field_val, bool):
-            cmp_val_bool = raw_value.lower() in ("true", "1", "yes")
-            if operator == "=":
-                return field_val == cmp_val_bool
-            if operator == "!=":
-                return field_val != cmp_val_bool
-
-        # String comparison
-        str_val = str(field_val)
-        if operator == "=":
-            return str_val == raw_value
-        if operator == "!=":
-            return str_val != raw_value
-        if operator == ">":
-            return str_val > raw_value
-        if operator == "<":
-            return str_val < raw_value
-        if operator == ">=":
-            return str_val >= raw_value
-        if operator == "<=":
-            return str_val <= raw_value
-
-        return False
+    _eval_condition = staticmethod(matches_condition)
 
     def _build_results(
         self,
