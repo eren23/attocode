@@ -531,6 +531,15 @@ def install_json_config(
     target: str,
     project_dir: str = ".",
 ) -> bool:
+    """Install into a target that uses a project-scoped ``mcp.json`` file.
+
+    Args:
+        target: One of the supported project-scoped JSON targets.
+        project_dir: Path to the project to index.
+
+    Returns:
+        True if installation succeeded.
+    """
     return standard.install(standard.ProjectEditor(target), project_dir, _build_server_entry)
 
 
@@ -557,6 +566,7 @@ def uninstall_claude(scope: str = "local") -> bool:
 
 
 def uninstall_json_config(target: str, project_dir: str = ".") -> bool:
+    """Uninstall from a project-scoped ``mcp.json`` target."""
     return standard.uninstall(standard.ProjectEditor(target), project_dir)
 
 
@@ -703,10 +713,15 @@ def _desktop_file(app: str, label: str, filename: str) -> standard.UserClient:
 
 
 def install_claude_desktop(project_dir: str = ".") -> bool:
+    """Install into Claude Desktop via ``claude_desktop_config.json``.
+
+    Returns True if installation succeeded.
+    """
     return standard.install(_desktop_file("claude-desktop", "Claude Desktop", "claude_desktop_config.json"), project_dir, _build_server_entry)
 
 
 def uninstall_claude_desktop() -> bool:
+    """Uninstall from Claude Desktop."""
     return standard.uninstall(_desktop_file("claude-desktop", "Claude Desktop", "claude_desktop_config.json"))
 
 
@@ -716,10 +731,15 @@ def uninstall_claude_desktop() -> bool:
 
 
 def install_cline(project_dir: str = ".") -> bool:
+    """Install into Cline via ``cline_mcp_settings.json``.
+
+    Returns True if installation succeeded.
+    """
     return standard.install(_desktop_file("cline", "Cline", "cline_mcp_settings.json"), project_dir, _build_server_entry)
 
 
 def uninstall_cline() -> bool:
+    """Uninstall from Cline."""
     return standard.uninstall(_desktop_file("cline", "Cline", "cline_mcp_settings.json"))
 
 
@@ -890,10 +910,17 @@ def uninstall_opencode() -> bool:
 
 
 def install_gemini(project_dir: str = ".", scope: str = "local") -> bool:
+    """Install into Gemini CLI via ``settings.json``.
+
+    Args:
+        project_dir: Path to the project to index.
+        scope: "local" (project) or "user" (global).
+    """
     return standard.install(standard.ScopedClient(".gemini/settings.json", scope), project_dir, _build_server_entry)
 
 
 def uninstall_gemini(project_dir: str = ".", scope: str = "local") -> bool:
+    """Uninstall from Gemini CLI."""
     return standard.uninstall(standard.ScopedClient(".gemini/settings.json", scope), project_dir)
 
 
@@ -903,10 +930,12 @@ def uninstall_gemini(project_dir: str = ".", scope: str = "local") -> bool:
 
 
 def install_amazonq(project_dir: str = ".") -> bool:
+    """Install into Amazon Q Developer via ``~/.aws/amazonq/mcp.json``."""
     return standard.install(standard.UserClient(Path.home() / ".aws/amazonq/mcp.json"), project_dir, _build_server_entry)
 
 
 def uninstall_amazonq() -> bool:
+    """Uninstall from Amazon Q Developer."""
     return standard.uninstall(standard.UserClient(Path.home() / ".aws/amazonq/mcp.json"))
 
 
@@ -916,10 +945,12 @@ def uninstall_amazonq() -> bool:
 
 
 def install_copilot_cli(project_dir: str = ".") -> bool:
+    """Install into GitHub Copilot CLI via ``~/.copilot/mcp-config.json``."""
     return standard.install(standard.UserClient(Path.home() / ".copilot/mcp-config.json"), project_dir, _build_server_entry)
 
 
 def uninstall_copilot_cli() -> bool:
+    """Uninstall from GitHub Copilot CLI."""
     return standard.uninstall(standard.UserClient(Path.home() / ".copilot/mcp-config.json"))
 
 
@@ -929,10 +960,17 @@ def uninstall_copilot_cli() -> bool:
 
 
 def install_junie(project_dir: str = ".", scope: str = "local") -> bool:
+    """Install into Junie via ``mcp.json``.
+
+    Args:
+        project_dir: Path to the project to index.
+        scope: "local" (project) or "user" (global).
+    """
     return standard.install(standard.ScopedClient(".junie/mcp/mcp.json", scope), project_dir, _build_server_entry)
 
 
 def uninstall_junie(project_dir: str = ".", scope: str = "local") -> bool:
+    """Uninstall from Junie."""
     return standard.uninstall(standard.ScopedClient(".junie/mcp/mcp.json", scope), project_dir)
 
 

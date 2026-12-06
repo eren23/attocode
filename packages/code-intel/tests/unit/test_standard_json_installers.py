@@ -46,3 +46,34 @@ def test_standard_config_lifecycle(tmp_path, monkeypatch, target, path, user_dir
     assert config.read_text() == "{invalid"
     assert installer.install(target, str(project), scope="user")
     assert "attocode-code-intel" in json.loads(config.read_text())["mcpServers"]
+
+
+@pytest.mark.parametrize(("target", "file", "include_project"), [
+    ("amazon-q", ".aws/amazonq/mcp.json", False),
+    ("copilot-cli", ".copilot/mcp-config.json", False),
+    ("gemini-cli", ".gemini/settings.json", True),
+    ("junie", ".junie/mcp/mcp.json", True),
+])
+def test_default_project_argument(tmp_path, monkeypatch, target, file, include_project):
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(installer, "_find_command", lambda _: "attocode-code-intel")
+    assert installer.install(target, scope="user")
+    args = json.loads((tmp_path / file).read_text())["mcpServers"]["attocode-code-intel"]["args"]
+    assert args == (["--local-only", "--project", str(tmp_path)] if include_project else ["--local-only"])
+
+
+@pytest.mark.parametrize(("content", "error"), [
+    ("[]", AttributeError),
+    ('{"mcpServers":null}', TypeError),
+    ('{"mcpServers":["attocode-code-intel"]}', TypeError),
+])
+def test_invalid_structure_preserves_file(tmp_path, monkeypatch, content, error):
+    monkeypatch.setattr(installer, "_find_command", lambda _: "attocode-code-intel")
+    path = tmp_path / ".cursor" / "mcp.json"
+    path.parent.mkdir()
+    path.write_text(content)
+    for operation in (installer.install, installer.uninstall):
+        with pytest.raises(error):
+            operation("cursor", str(tmp_path))
+        assert path.read_text() == content

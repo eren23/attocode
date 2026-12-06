@@ -3,8 +3,9 @@ from __future__ import annotations
 
 import json
 import sys
+from collections.abc import Container
 from pathlib import Path
-from typing import NamedTuple, Protocol, TypedDict, assert_never
+from typing import NamedTuple, Protocol, assert_never
 
 SERVER = "attocode-code-intel"
 EDITOR_DIRS = {
@@ -33,10 +34,6 @@ class BuildEntry(Protocol):
     def __call__(self, project_dir: str | None, *, vscode_cursor_stdio: bool) -> dict[str, object]: ...
 
 
-class ClientConfig(TypedDict, total=False):
-    mcpServers: dict[str, object]
-
-
 def config_path(destination: Destination, project: str) -> Path | None:
     if isinstance(destination, ProjectEditor):
         directory = EDITOR_DIRS.get(destination.name)
@@ -52,12 +49,14 @@ def config_path(destination: Destination, project: str) -> Path | None:
     assert_never(destination)
 
 
-def _read(path: Path) -> ClientConfig:
-    data: ClientConfig = json.loads(path.read_text(encoding="utf-8"))
+def _read(path: Path) -> dict[str, object]:
+    data: object = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(data, dict):
+        raise AttributeError(f"Expected a JSON object in {path}")
     return data
 
 
-def _write(path: Path, config: ClientConfig) -> None:
+def _write(path: Path, config: dict[str, object]) -> None:
     path.write_text(json.dumps(config, indent=2) + "\n", encoding="utf-8")
 
 
@@ -71,6 +70,8 @@ def install(destination: Destination, project: str, build: BuildEntry) -> bool:
     except (OSError, json.JSONDecodeError):
         config = {}
     servers = config.setdefault("mcpServers", {})
+    if not isinstance(servers, dict):
+        raise TypeError("mcpServers must be a JSON object")
     argument = None if isinstance(destination, UserClient) and project == "." else project
     servers[SERVER] = build(argument, vscode_cursor_stdio=isinstance(destination, ProjectEditor))
     _write(path, config)
@@ -90,7 +91,11 @@ def uninstall(destination: Destination, project: str = ".") -> bool:
     except (OSError, json.JSONDecodeError):
         return True
     servers = config.get("mcpServers", {})
+    if not isinstance(servers, Container):
+        raise TypeError("mcpServers must be a JSON object")
     if SERVER in servers:
+        if not isinstance(servers, dict):
+            raise TypeError("mcpServers must be a JSON object")
         del servers[SERVER]
         _write(path, config)
         print(f"Removed {SERVER} from {path}")
