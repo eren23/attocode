@@ -1,0 +1,30 @@
+name: Normal SDK notification control
+on:
+  push:
+    branches: [diagnostic/sdk-notification-control-dec07]
+permissions:
+  contents: read
+jobs:
+  control:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v7
+        with:
+          python-version: '3.12'
+          enable-cache: false
+      - run: uv sync --locked --package attocode-code-intel --extra dev
+      - name: Check normal notifications and process cleanup
+        run: >
+          uv run --no-sync python -m pytest -c packages/code-intel/pyproject.toml
+          --confcutdir=packages/code-intel/tests packages/code-intel/tests/test_sdk_normal_notification.py
+          -q --junitxml=quality-artifacts/notification.xml
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: normal-notification
+          path: quality-artifacts/
+          if-no-files-found: error

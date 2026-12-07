@@ -63,6 +63,8 @@ class Handler(BaseHTTPRequestHandler):
         if method == 'initialize':
             result = {'protocolVersion': '2025-11-25', 'capabilities': {'tools': {}},
                       'serverInfo': {'name': 'owned-lifecycle-peer', 'version': '1'}}
+            if EPOCH == 'normal':
+                result['capabilities']['logging'] = {}
         elif method == 'tools/list':
             result = {'tools': [{'name': name, 'inputSchema': {'type': 'object'}} for name in ('echo', 'drop', 'invalid')]}
         elif method == 'tools/call':
@@ -79,6 +81,18 @@ class Handler(BaseHTTPRequestHandler):
                 record({'kind': 'invalid_written', 'id': rpc['id'], 'body_sha256': hashlib.sha256(body).hexdigest()})
                 return
             result = {'content': [{'type': 'text', 'text': EPOCH}], 'isError': False}
+            if EPOCH == 'normal' and name == 'echo':
+                from mcp import types
+
+                notice = types.LoggingMessageNotification(params=types.LoggingMessageNotificationParams(
+                    level='info', logger='fixture.index', data='Indexing finished normally'))
+                message = types.JSONRPCNotification(jsonrpc='2.0', **notice.model_dump(exclude_none=True))
+                reply = types.JSONRPCResponse(jsonrpc='2.0', id=rpc['id'], result=result)
+                events = ''.join(f'event: message\ndata: {item.model_dump_json(exclude_none=True)}\n\n'
+                                 for item in (message, reply))
+                self.reply(200, events.encode(), 'text/event-stream')
+                record({'kind': 'notice_sent', 'id': rpc['id']})
+                return
         else:
             result = {}
         self.reply(200, json.dumps({'jsonrpc': '2.0', 'id': rpc['id'], 'result': result}).encode())
