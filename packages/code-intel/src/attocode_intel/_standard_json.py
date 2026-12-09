@@ -67,8 +67,11 @@ def install(destination: Destination, project: str, build: BuildEntry) -> bool:
     path.parent.mkdir(parents=True, exist_ok=True)
     try:
         config = _read(path)
-    except (OSError, json.JSONDecodeError):
+    except FileNotFoundError:
         config = {}
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+        print(f"Cannot read {path} as UTF-8 JSON. Check the file format and read permissions.", file=sys.stderr)
+        return False
     servers = config.setdefault("mcpServers", {})
     if not isinstance(servers, dict):
         raise TypeError("mcpServers must be a JSON object")

@@ -44,8 +44,8 @@ def test_standard_config_lifecycle(tmp_path, monkeypatch, target, path, user_dir
     config.write_text("{invalid")
     assert installer.uninstall(target, str(project), scope="user")
     assert config.read_text() == "{invalid"
-    assert installer.install(target, str(project), scope="user")
-    assert "attocode-code-intel" in json.loads(config.read_text())["mcpServers"]
+    assert not installer.install(target, str(project), scope="user")
+    assert config.read_bytes() == b"{invalid"
 
 
 @pytest.mark.parametrize(("target", "file", "include_project"), [
