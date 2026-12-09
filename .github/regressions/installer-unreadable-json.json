@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "profile": "unit",
+  "paths": [
+    "packages/code-intel/tests/unit/test_install_config_read_failure.py"
+  ],
+  "cases": [
+    "test_install_config_read_failure::test_cli_refuses_invalid_text[invalid-json]",
+    "test_install_config_read_failure::test_cli_refuses_invalid_text[invalid-utf8]",
+    "test_install_config_read_failure::test_install_refuses_read_error",
+    "test_install_config_read_failure::test_cli_preserves_valid_utf8_settings"
+  ],
+  "failures": {
+    "test_install_config_read_failure::test_cli_refuses_invalid_text[invalid-json]": {
+      "message": "REGRESSION: install fails to refuse invalid client JSON cleanly",
+      "properties": {
+        "exit_code": "0",
+        "bytes_preserved": "false"
+      }
+    },
+    "test_install_config_read_failure::test_cli_refuses_invalid_text[invalid-utf8]": {
+      "message": "REGRESSION: install fails to refuse invalid client JSON cleanly",
+      "properties": {
+        "exit_code": "1",
+        "bytes_preserved": "true"
+      }
+    },
+    "test_install_config_read_failure::test_install_refuses_read_error": {
+      "message": "REGRESSION: install overwrites a client file after a read error",
+      "properties": {
+        "bytes_preserved": "false"
+      }
+    }
+  }
+}
