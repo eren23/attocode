@@ -1,0 +1,32 @@
+name: SDK session log coverage
+on:
+  push:
+    branches: [diagnostic/sdk-session-log-counts-dec09]
+permissions:
+  contents: read
+jobs:
+  coverage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v7
+        with:
+          python-version: '3.12'
+          enable-cache: false
+      - run: uv sync --locked --package attocode-code-intel --extra dev
+      - name: Run existing bridge lifecycle tests
+        run: >
+          uv run --no-sync python -m pytest -c packages/code-intel/pyproject.toml
+          --confcutdir=packages/code-intel/tests packages/code-intel/tests/test_http_proxy_lifecycle.py
+          -q --tb=no --show-capture=no --junitxml=quality-artifacts/coverage.xml
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sdk-log-counts
+          path: |
+            quality-artifacts/coverage.xml
+            quality-artifacts/http-proxy-lifecycle/*/*.counts.json
+            quality-artifacts/http-proxy-lifecycle/*/cleanup.json
+          if-no-files-found: error

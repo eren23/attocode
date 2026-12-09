@@ -9,6 +9,7 @@ from pathlib import Path
 
 import httpx
 from attocode_intel.entrypoint import main
+from http_proxy_log_coverage import count_sdk_records
 
 URL, WORKSPACE, JOURNAL = sys.argv[1:]
 
@@ -36,6 +37,7 @@ record({'kind': 'bootstrap', 'mcp': importlib.metadata.version('mcp'), 'httpx': 
         'sources': {name: hashlib.sha256((package / name).read_bytes()).hexdigest()
                     for name in ('entrypoint.py', '_http_session.py', 'http_proxy.py')}})
 
-main(['mcp-proxy', '--url', URL, '--workspace', WORKSPACE, '--profile', 'full',
-      '--token-env', 'ATTOCODE_LIFECYCLE_TEST_TOKEN'])
+with count_sdk_records(Path(JOURNAL)):
+    main(['mcp-proxy', '--url', URL, '--workspace', WORKSPACE, '--profile', 'full',
+          '--token-env', 'ATTOCODE_LIFECYCLE_TEST_TOKEN'])
 record({'kind': 'closed'})
