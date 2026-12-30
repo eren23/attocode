@@ -1374,7 +1374,8 @@ class ASTService:
         for imp in ast.imports:
             for name in imp.names:
                 ref = SymbolRef(
-                    symbol_name=name,
+                    # "default" names no symbol. The local name usually equals the exported one.
+                    symbol_name=imp.alias if name == "default" and imp.alias else name,
                     ref_kind="import",
                     file_path=rel_path,
                     line=imp.line,
@@ -1427,7 +1428,8 @@ class ASTService:
             failure.stage = 'references'
         ast.parse_failures.extend(failures[:max(0, 8 - len(ast.parse_failures))])
         if candidates is not None:
-            aliases = {imp.alias: imp.names[-1] for imp in ast.imports if imp.alias and imp.names}
+            aliases = {imp.alias: imp.names[-1] for imp in ast.imports
+                       if imp.alias and imp.names and imp.names[-1] != "default"}
             seen = set()
             for name, kind, line in candidates:
                 parts = name.split(".")

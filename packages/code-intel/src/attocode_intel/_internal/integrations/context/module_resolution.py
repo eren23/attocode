@@ -46,7 +46,7 @@ class FileIndex(dict):
             if Path(name).name not in {'tsconfig.json', 'jsconfig.json'}:
                 continue
             try:
-                base, paths = self._js_options(root, name, set())
+                base, paths, _ = self._js_options(root, name, set())
             except (OSError, ValueError, AttributeError, TypeError):
                 continue
             self.js_projects.append((str(Path(name).parent), base, paths))
@@ -58,14 +58,14 @@ class FileIndex(dict):
         seen = seen | {name}
         data = _jsonc(self._read(root, name))
         directory = str(Path(name).parent)
-        base, paths = directory, {}
+        base, paths, has_base_url = directory, {}, False
         parent = data.get('extends')
         if isinstance(parent, str) and parent.startswith('.'):
             inherited = os.path.normpath(str(Path(directory) / parent))
             if not inherited.endswith('.json'):
                 inherited += '.json'
             if inherited in self:
-                base, paths = self._js_options(root, inherited, seen)
+                base, paths, has_base_url = self._js_options(root, inherited, seen)
         options = data.get('compilerOptions', {})
         if not isinstance(options, dict):
             raise ValueError('Invalid compilerOptions')
@@ -73,9 +73,13 @@ class FileIndex(dict):
             if not isinstance(options['baseUrl'], str):
                 raise ValueError('Invalid baseUrl')
             base = os.path.normpath(str(Path(directory) / options['baseUrl']))
+            has_base_url = True
         if 'paths' in options:
             paths = options['paths'] if isinstance(options['paths'], dict) else {}
-        return base, paths
+        # Without baseUrl, TypeScript resolves paths from the config file that defines them.
+        if not has_base_url and ('paths' in options or not paths):
+            base = directory
+        return base, paths, has_base_url
 
     def javascript_candidates(self, module, source):
         for directory, base, paths in self.js_projects:

@@ -6,7 +6,10 @@ from collections import deque
 from pathlib import Path, PurePosixPath
 
 from attocode_intel._internal.integrations.context.cross_references import SymbolRef
-from attocode_intel._internal.integrations.context.syntax_evidence import reference_candidates
+from attocode_intel._internal.integrations.context.syntax_evidence import (
+    default_export,
+    reference_candidates,
+)
 
 
 def _file_index(ast):
@@ -35,6 +38,15 @@ def _imports_from(ast, source, target, index):
         return []
 
 
+def _is_default_export(ast, definition):
+    try:
+        language = ast._ast_cache[definition.file_path].language
+        content = (Path(ast._root_dir) / definition.file_path).read_text(encoding="utf-8", errors="replace")
+    except (AttributeError, KeyError, OSError):
+        return False
+    return default_export(definition.file_path, content, language) == definition.qualified_name
+
+
 def linked_names_by_file(ast, definition):
     """Map importers to local names explicitly bound to one definition.
 
@@ -45,6 +57,8 @@ def linked_names_by_file(ast, definition):
     names = {definition.file_path: {definition.name, definition.qualified_name}}
     index = _file_index(ast)
     queue = deque([(definition.file_path, definition.name)])
+    if _is_default_export(ast, definition):
+        queue.append((definition.file_path, "default"))
     visited = set(queue)
     while queue:
         target, exported_name = queue.popleft()
@@ -71,6 +85,8 @@ def linked_names_by_file(ast, definition):
                 imported = imp.names[-1] if imp.names else ("*" if imp.is_reexport else "")
                 if imported not in {exported_name, "*"}:
                     continue
+                if exported_name == "default" and imported == "*" and not imp.alias:
+                    continue  # `export * from` leaves out the default export.
                 local = imp.alias or (exported_name if imported == "*" else imported)
                 if source_ast and source_ast.language == "go":
                     package_names = target_ast.namespaces if target_ast else []
@@ -102,6 +118,7 @@ def classify_symbol_references(ast, definition):
     query_names = {definition.name, definition.qualified_name}
     for names in names_by_file.values():
         query_names.update(names)
+    query_names.discard("default")  # Each file can have one, so the name alone is no evidence.
     for path in names_by_file:
         try:
             ast.ensure_references_indexed(path)
