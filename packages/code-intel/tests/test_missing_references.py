@@ -159,12 +159,13 @@ async def test_early_empty_answer_is_asked_again(tmp_path, monkeypatch, record_p
     clock = [100.0]
     monkeypatch.setattr(precision, '_now', lambda: clock[0])
     root = tmp_path / 'project'
-    write(root, {'helper.py': 'def helper(): return 1\ndef unused(): return 2\n',
+    write(root, {'helper.py': 'def helper(): return 1\n',
+                 'unused.py': 'def unused(): return 2\n',
                  'caller.py': "module = __import__('helper')\ngetattr(module, 'hel' + 'per')()\n"})
     gateway = OperationGateway(str(root), 'daily', watch=False)
     try:
         async def inspect(name):
-            result = await gateway.execute('inspect_symbol', {'symbol_name': name, 'file_path': 'helper.py'})
+            result = await gateway.execute('inspect_symbol', {'symbol_name': name, 'file_path': f'{name}.py'})
             assert not result.isError
             content = result.structuredContent
             return content['data']['references'], content['metadata']['analysis']['precision']['status']
