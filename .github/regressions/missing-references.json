@@ -1,0 +1,148 @@
+{
+  "schema_version": 1,
+  "profile": "unit",
+  "paths": [
+    "packages/code-intel/tests/test_missing_references.py"
+  ],
+  "cases": [
+    "test_missing_references::test_path_alias_in_an_extended_config[child-paths]",
+    "test_missing_references::test_default_export[import]",
+    "test_missing_references::test_default_export[renamed]",
+    "test_missing_references::test_default_export[lazy]",
+    "test_missing_references::test_default_export[dynamic]",
+    "test_missing_references::test_default_export[wrapped]",
+    "test_missing_references::test_default_export[export-clause]",
+    "test_missing_references::test_default_export_through_a_second_file",
+    "test_missing_references::test_dynamic_import[then]",
+    "test_missing_references::test_dynamic_import[destructured]",
+    "test_missing_references::test_dynamic_import[renamed]",
+    "test_missing_references::test_dynamic_import[module]",
+    "test_missing_references::test_function_as_an_argument[python]",
+    "test_missing_references::test_function_as_an_argument[python-keyword]",
+    "test_missing_references::test_function_as_an_argument[typescript]",
+    "test_missing_references::test_function_as_an_argument[component]",
+    "test_missing_references::test_method_as_an_argument",
+    "test_missing_references::test_zero_references_ask_for_a_text_search",
+    "test_missing_references::test_early_empty_answer_is_asked_again",
+    "test_missing_references::test_path_alias_in_an_extended_config[child-base]",
+    "test_missing_references::test_path_alias_in_an_extended_config[parent-paths]",
+    "test_missing_references::test_path_alias_in_an_extended_config[parent-base]",
+    "test_missing_references::test_local_names_and_same_names_are_not_references"
+  ],
+  "failures": {
+    "test_missing_references::test_path_alias_in_an_extended_config[child-paths]": {
+      "message": "REGRESSION: a real reference is missing",
+      "properties": {
+        "importer_found": "false"
+      }
+    },
+    "test_missing_references::test_default_export[import]": {
+      "message": "REGRESSION: a real reference is missing",
+      "properties": {
+        "references": "0"
+      }
+    },
+    "test_missing_references::test_default_export[renamed]": {
+      "message": "REGRESSION: a real reference is missing",
+      "properties": {
+        "references": "0"
+      }
+    },
+    "test_missing_references::test_default_export[lazy]": {
+      "message": "REGRESSION: a real reference is missing",
+      "properties": {
+        "references": "0"
+      }
+    },
+    "test_missing_references::test_default_export[dynamic]": {
+      "message": "REGRESSION: a real reference is missing",
+      "properties": {
+        "references": "0"
+      }
+    },
+    "test_missing_references::test_default_export[wrapped]": {
+      "message": "REGRESSION: a real reference is missing",
+      "properties": {
+        "references": "0"
+      }
+    },
+    "test_missing_references::test_default_export[export-clause]": {
+      "message": "REGRESSION: a real reference is missing",
+      "properties": {
+        "references": "0"
+      }
+    },
+    "test_missing_references::test_default_export_through_a_second_file": {
+      "message": "REGRESSION: a real reference is missing",
+      "properties": {
+        "references": "0"
+      }
+    },
+    "test_missing_references::test_dynamic_import[then]": {
+      "message": "REGRESSION: a real reference is missing",
+      "properties": {
+        "references": "0"
+      }
+    },
+    "test_missing_references::test_dynamic_import[destructured]": {
+      "message": "REGRESSION: a real reference is missing",
+      "properties": {
+        "references": "0"
+      }
+    },
+    "test_missing_references::test_dynamic_import[renamed]": {
+      "message": "REGRESSION: a real reference is missing",
+      "properties": {
+        "references": "0"
+      }
+    },
+    "test_missing_references::test_dynamic_import[module]": {
+      "message": "REGRESSION: a real reference is missing",
+      "properties": {
+        "references": "0"
+      }
+    },
+    "test_missing_references::test_function_as_an_argument[python]": {
+      "message": "REGRESSION: a real reference is missing",
+      "properties": {
+        "use_found": "false"
+      }
+    },
+    "test_missing_references::test_function_as_an_argument[python-keyword]": {
+      "message": "REGRESSION: a real reference is missing",
+      "properties": {
+        "use_found": "false"
+      }
+    },
+    "test_missing_references::test_function_as_an_argument[typescript]": {
+      "message": "REGRESSION: a real reference is missing",
+      "properties": {
+        "use_found": "false"
+      }
+    },
+    "test_missing_references::test_function_as_an_argument[component]": {
+      "message": "REGRESSION: a real reference is missing",
+      "properties": {
+        "use_found": "false"
+      }
+    },
+    "test_missing_references::test_method_as_an_argument": {
+      "message": "REGRESSION: a real reference is missing",
+      "properties": {
+        "references": "0"
+      }
+    },
+    "test_missing_references::test_zero_references_ask_for_a_text_search": {
+      "message": "REGRESSION: zero references look like proof",
+      "properties": {
+        "text_search": "false"
+      }
+    },
+    "test_missing_references::test_early_empty_answer_is_asked_again": {
+      "message": "REGRESSION: an early empty answer stays in the cache",
+      "properties": {
+        "second_answer": "0"
+      }
+    }
+  }
+}
