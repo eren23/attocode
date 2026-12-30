@@ -248,8 +248,9 @@ async def test_compact_cross_repo_and_local_daily_catalog(repository):
         assert not (await gateway.execute_mcp("inspect_symbol", {"symbol_name": "helper", "file_path": None})).isError
         with pytest.raises(ValueError, match="not available"):
             await gateway.execute_mcp("record_learning", {"type": "gotcha", "description": "local daily"})
-        with pytest.raises(ValueError, match="acknowledged"):
-            await gateway.execute_mcp("notify_file_changed", {"files": ["helper.py"], "max_tokens": 1})
+        # A limit that is too low for a write confirmation is raised, not refused.
+        write = await gateway.execute_mcp("notify_file_changed", {"files": ["helper.py"], "max_tokens": 1})
+        assert not write.isError and response_tokens(write) <= 512
         result = await gateway.execute_mcp("cross_repo_search", {"query": "helper", "workspaces": [str(repository)]})
         assert response_tokens(result) <= 2000
         assert all(row["workspace"] == str(repository) for row in decode(result)["data"])
