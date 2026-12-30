@@ -93,10 +93,12 @@ async def test_saved_index_with_a_subdirectory(tmp_path, record_property, operat
     assert 'src/target.py' in text, 'REGRESSION: a search in a subdirectory loses its matches'
 
 
-async def test_subdirectory_without_an_index(tmp_path):
+async def test_subdirectory_without_an_index(tmp_path, record_property):
     write(tmp_path, {'src/target.py': 'pathneedle\n', 'other/decoy.py': 'pathneedle\n'})
     text = await search(tmp_path, pattern='pathneedle', path='src')
-    assert 'src/target.py:1:' in text and 'decoy.py' not in text
+    assert 'decoy.py' not in text
+    record_property('no_matches', str('No matches found' in text).lower())
+    assert 'src/target.py:1:' in text, 'REGRESSION: a search in a subdirectory loses its matches'
 
 
 async def test_path_to_one_file(tmp_path, record_property):

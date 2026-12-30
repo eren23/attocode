@@ -51,6 +51,12 @@
       "properties": {
         "no_matches": "true"
       }
+    },
+    "test_search_without_index::test_subdirectory_without_an_index": {
+      "message": "REGRESSION: a search in a subdirectory loses its matches",
+      "properties": {
+        "no_matches": "true"
+      }
     }
   }
 }
