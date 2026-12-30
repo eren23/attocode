@@ -100,7 +100,7 @@ async def test_transient_symbol_lookup_recovers_within_original_deadline(tmp_pat
 
 
 @pytest.mark.parametrize('mode, dynamic_caller, expected, lookups', [
-    ('recover', False, 'verified', 5),
+    ('recover', False, 'no_references', 5),
     ('recover', True, 'verified', 5),
     ('ready', False, 'no_references', 3),
     ('persistent', False, 'not_resolved', 9),

@@ -159,20 +159,25 @@ async def test_early_empty_answer_is_asked_again(tmp_path, monkeypatch, record_p
     clock = [100.0]
     monkeypatch.setattr(precision, '_now', lambda: clock[0])
     root = tmp_path / 'project'
-    write(root, {'helper.py': 'def helper(): return 1\n',
+    write(root, {'helper.py': 'def helper(): return 1\ndef unused(): return 2\n',
                  'caller.py': "module = __import__('helper')\ngetattr(module, 'hel' + 'per')()\n"})
     gateway = OperationGateway(str(root), 'daily', watch=False)
     try:
-        async def inspect():
-            result = await gateway.execute('inspect_symbol', {'symbol_name': 'helper', 'file_path': 'helper.py'})
+        async def inspect(name):
+            result = await gateway.execute('inspect_symbol', {'symbol_name': name, 'file_path': 'helper.py'})
             assert not result.isError
-            return result.structuredContent['data']['references']
+            content = result.structuredContent
+            return content['data']['references'], content['metadata']['analysis']['precision']['status']
 
-        assert not await inspect()
+        assert not (await inspect('helper'))[0]
         ready.touch()
         clock[0] += 10
-        found = await inspect()
+        found, _ = await inspect('helper')
+        ready.unlink()
+        unused = await inspect('unused')
     finally:
         await gateway.close()
     record_property('second_answer', str(len(found)))
     assert found, 'REGRESSION: an early empty answer stays in the cache'
+    # The server has found references, so its empty answer now counts.
+    assert unused == ([], 'verified')
