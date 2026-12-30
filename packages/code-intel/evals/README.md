@@ -216,7 +216,7 @@ The frozen prompt `REVIEW_PROMPT_V2` asks for the existing test files that check
 
 `python -m eval.matrix.run ci` is a regression gate for search ranking. The Ranking gate workflow runs it when a pull request changes `packages/code-intel/src/`, `eval/matrix/` or `uv.lock`. The engine hash of the matrix covers all of `packages/code-intel/src/`, so a change in any of these files can move the ranking.
 
-The gate reads `eval/matrix/configs/ci.yaml`. It runs the free first-stage cells `product`, `kw`, `body`, `filebm25` and `grep` on 68 queries. `eval/matrix/configs/ci_instances.jsonl` holds them: the 20 queries of the broad dev pack, 13 mcp_bench search tasks and 20 small Loc-Bench instances. Search is deterministic, so the gate compares the first five files of each query with `eval/matrix/ci_baseline.json`. The gate fails when one cell crosses a limit:
+The gate reads `eval/matrix/configs/ci.yaml`. It runs the free first-stage cells `product`, `kw`, `body`, `filebm25` and `grep` on 64 queries. `eval/matrix/configs/ci_instances.jsonl` holds them: the 20 queries of the broad dev pack, 13 mcp_bench search tasks and 18 small Loc-Bench instances. Search is deterministic, so the gate compares the first five files of each query with `eval/matrix/ci_baseline.json`. The gate fails when one cell crosses a limit:
 
 - The queries that lose Acc@5 (or R@5) are 2 or more above the queries that gain.
 - The mean MRR@5 drops by more than 0.01.
