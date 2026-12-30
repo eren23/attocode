@@ -1,0 +1,121 @@
+{
+  "schema_version": 1,
+  "profile": "unit",
+  "paths": [
+    "packages/code-intel/tests/test_agent_arguments.py"
+  ],
+  "cases": [
+    "test_agent_arguments::test_names_that_agents_send[inspect_symbol-symbol-caller.py]",
+    "test_agent_arguments::test_names_that_agents_send[inspect_symbol-name-caller.py]",
+    "test_agent_arguments::test_names_that_agents_send[inspect_symbol-name-file-caller.py]",
+    "test_agent_arguments::test_names_that_agents_send[impact_analysis-files-caller.py]",
+    "test_agent_arguments::test_names_that_agents_send[impact_analysis-changed_files-caller.py]",
+    "test_agent_arguments::test_names_that_agents_send[impact_analysis-symbol_name-file_path-caller.py]",
+    "test_agent_arguments::test_names_that_agents_send[suggest_tests-changed_files-test_helper.py]",
+    "test_agent_arguments::test_names_that_agents_send[suggest_tests-file_path-test_helper.py]",
+    "test_agent_arguments::test_names_that_agents_send[notify_file_changed-file_path-metadata]",
+    "test_agent_arguments::test_names_that_agents_send[notify_file_changed-file_path-path-metadata]",
+    "test_agent_arguments::test_names_that_agents_send[symbols-file_path-other]",
+    "test_agent_arguments::test_low_token_limit_is_raised[inspect_symbol-arguments0-2000]",
+    "test_agent_arguments::test_low_token_limit_is_raised[notify_file_changed-arguments1-512]",
+    "test_agent_arguments::test_two_spellings_of_one_folder",
+    "test_agent_arguments::test_core_tools_are_marked_for_direct_loading",
+    "test_agent_arguments::test_correct_name_wins",
+    "test_agent_arguments::test_two_projects_still_need_a_workspace",
+    "test_agent_arguments::test_wrong_calls_get_a_short_error[missing]",
+    "test_agent_arguments::test_wrong_calls_get_a_short_error[type]",
+    "test_agent_arguments::test_wrong_calls_get_a_short_error[other-meaning]"
+  ],
+  "failures": {
+    "test_agent_arguments::test_names_that_agents_send[inspect_symbol-symbol-caller.py]": {
+      "message": "REGRESSION: the server refuses an argument name that agents send",
+      "properties": {
+        "is_error": "true"
+      }
+    },
+    "test_agent_arguments::test_names_that_agents_send[inspect_symbol-name-caller.py]": {
+      "message": "REGRESSION: the server refuses an argument name that agents send",
+      "properties": {
+        "is_error": "true"
+      }
+    },
+    "test_agent_arguments::test_names_that_agents_send[inspect_symbol-name-file-caller.py]": {
+      "message": "REGRESSION: the server refuses an argument name that agents send",
+      "properties": {
+        "is_error": "true"
+      }
+    },
+    "test_agent_arguments::test_names_that_agents_send[impact_analysis-files-caller.py]": {
+      "message": "REGRESSION: the server refuses an argument name that agents send",
+      "properties": {
+        "is_error": "true"
+      }
+    },
+    "test_agent_arguments::test_names_that_agents_send[impact_analysis-changed_files-caller.py]": {
+      "message": "REGRESSION: the server refuses an argument name that agents send",
+      "properties": {
+        "is_error": "true"
+      }
+    },
+    "test_agent_arguments::test_names_that_agents_send[impact_analysis-symbol_name-file_path-caller.py]": {
+      "message": "REGRESSION: the server refuses an argument name that agents send",
+      "properties": {
+        "is_error": "true"
+      }
+    },
+    "test_agent_arguments::test_names_that_agents_send[suggest_tests-changed_files-test_helper.py]": {
+      "message": "REGRESSION: the server refuses an argument name that agents send",
+      "properties": {
+        "is_error": "true"
+      }
+    },
+    "test_agent_arguments::test_names_that_agents_send[suggest_tests-file_path-test_helper.py]": {
+      "message": "REGRESSION: the server refuses an argument name that agents send",
+      "properties": {
+        "is_error": "true"
+      }
+    },
+    "test_agent_arguments::test_names_that_agents_send[notify_file_changed-file_path-metadata]": {
+      "message": "REGRESSION: the server refuses an argument name that agents send",
+      "properties": {
+        "is_error": "true"
+      }
+    },
+    "test_agent_arguments::test_names_that_agents_send[notify_file_changed-file_path-path-metadata]": {
+      "message": "REGRESSION: the server refuses an argument name that agents send",
+      "properties": {
+        "is_error": "true"
+      }
+    },
+    "test_agent_arguments::test_names_that_agents_send[symbols-file_path-other]": {
+      "message": "REGRESSION: the server refuses an argument name that agents send",
+      "properties": {
+        "is_error": "true"
+      }
+    },
+    "test_agent_arguments::test_low_token_limit_is_raised[inspect_symbol-arguments0-2000]": {
+      "message": "REGRESSION: the server refuses a low token limit",
+      "properties": {
+        "is_error": "true"
+      }
+    },
+    "test_agent_arguments::test_low_token_limit_is_raised[notify_file_changed-arguments1-512]": {
+      "message": "REGRESSION: the server refuses a low token limit",
+      "properties": {
+        "is_error": "true"
+      }
+    },
+    "test_agent_arguments::test_two_spellings_of_one_folder": {
+      "message": "REGRESSION: two spellings of one folder count as two projects",
+      "properties": {
+        "is_error": "true"
+      }
+    },
+    "test_agent_arguments::test_core_tools_are_marked_for_direct_loading": {
+      "message": "REGRESSION: core tools need a tool search",
+      "properties": {
+        "marked": "0"
+      }
+    }
+  }
+}
