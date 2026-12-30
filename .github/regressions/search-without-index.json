@@ -12,7 +12,8 @@
     "test_search_without_index::test_saved_index_with_a_subdirectory[frecency_search]",
     "test_search_without_index::test_subdirectory_without_an_index",
     "test_search_without_index::test_very_large_repository_still_builds_an_index",
-    "test_search_without_index::test_eight_processes_search_one_repository"
+    "test_search_without_index::test_eight_processes_search_one_repository",
+    "test_search_without_index::test_path_to_one_file"
   ],
   "failures": {
     "test_search_without_index::test_first_search_scans_files_without_a_build": {
@@ -41,6 +42,12 @@
     },
     "test_search_without_index::test_saved_index_with_a_subdirectory[frecency_search]": {
       "message": "REGRESSION: a search in a subdirectory loses its matches",
+      "properties": {
+        "no_matches": "true"
+      }
+    },
+    "test_search_without_index::test_path_to_one_file": {
+      "message": "REGRESSION: a search in one file loses its matches",
       "properties": {
         "no_matches": "true"
       }

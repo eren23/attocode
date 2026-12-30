@@ -89,7 +89,7 @@ async def test_saved_index_with_a_subdirectory(tmp_path, record_property, operat
     index.close()
     text = await search(tmp_path, operation, pattern='pathneedle', path='src')
     assert 'decoy.py' not in text
-    record_property('no_matches', str(text.startswith('No matches found')).lower())
+    record_property('no_matches', str('No matches found' in text).lower())
     assert 'src/target.py' in text, 'REGRESSION: a search in a subdirectory loses its matches'
 
 
@@ -97,6 +97,14 @@ async def test_subdirectory_without_an_index(tmp_path):
     write(tmp_path, {'src/target.py': 'pathneedle\n', 'other/decoy.py': 'pathneedle\n'})
     text = await search(tmp_path, pattern='pathneedle', path='src')
     assert 'src/target.py:1:' in text and 'decoy.py' not in text
+
+
+async def test_path_to_one_file(tmp_path, record_property):
+    write(tmp_path, {'src/target.py': 'pathneedle\n', 'src/decoy.py': 'pathneedle\n'})
+    text = await search(tmp_path, 'regex_search', pattern='absent|pathneedle', path='src/target.py')
+    record_property('no_matches', str('No matches found' in text).lower())
+    assert 'src/target.py:1:' in text, 'REGRESSION: a search in one file loses its matches'
+    assert 'decoy.py' not in text
 
 
 async def test_very_large_repository_still_builds_an_index(tmp_path, monkeypatch, inline_trigram_build):
