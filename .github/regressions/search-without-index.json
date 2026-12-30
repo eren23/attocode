@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "profile": "unit",
+  "paths": [
+    "packages/code-intel/tests/test_search_without_index.py"
+  ],
+  "cases": [
+    "test_search_without_index::test_first_search_scans_files_without_a_build",
+    "test_search_without_index::test_old_saved_index_is_not_rebuilt_in_a_search",
+    "test_search_without_index::test_saved_index_with_a_subdirectory[fast_search]",
+    "test_search_without_index::test_saved_index_with_a_subdirectory[regex_search]",
+    "test_search_without_index::test_saved_index_with_a_subdirectory[frecency_search]",
+    "test_search_without_index::test_subdirectory_without_an_index",
+    "test_search_without_index::test_very_large_repository_still_builds_an_index",
+    "test_search_without_index::test_eight_processes_search_one_repository"
+  ],
+  "failures": {
+    "test_search_without_index::test_first_search_scans_files_without_a_build": {
+      "message": "REGRESSION: the first search builds an index",
+      "properties": {
+        "builds": "1"
+      }
+    },
+    "test_search_without_index::test_old_saved_index_is_not_rebuilt_in_a_search": {
+      "message": "REGRESSION: a search rebuilds an old index",
+      "properties": {
+        "builds": "1"
+      }
+    },
+    "test_search_without_index::test_saved_index_with_a_subdirectory[fast_search]": {
+      "message": "REGRESSION: a search in a subdirectory loses its matches",
+      "properties": {
+        "no_matches": "true"
+      }
+    },
+    "test_search_without_index::test_saved_index_with_a_subdirectory[regex_search]": {
+      "message": "REGRESSION: a search in a subdirectory loses its matches",
+      "properties": {
+        "no_matches": "true"
+      }
+    },
+    "test_search_without_index::test_saved_index_with_a_subdirectory[frecency_search]": {
+      "message": "REGRESSION: a search in a subdirectory loses its matches",
+      "properties": {
+        "no_matches": "true"
+      }
+    }
+  }
+}
