@@ -6,6 +6,7 @@ import asyncio
 import contextlib
 import inspect
 import json
+import os
 import time
 from concurrent.futures import ThreadPoolExecutor
 from contextvars import ContextVar, copy_context
@@ -15,11 +16,14 @@ from pathlib import Path
 from threading import Event, Lock
 
 from filelock import FileLock
+from jsonschema import ValidationError
 from mcp import types
 from mcp.server.lowlevel import Server
 
 from attocode_intel.catalog import (
     COMPACT_PROFILES,
+    CORE,
+    accept_arguments,
     compact_schema,
     is_write,
     profile_instructions,
@@ -121,6 +125,8 @@ class OperationGateway:
             if self.effective_profile() in COMPACT_PROFILES:
                 budget = {"type": "integer", "maximum": 32000, "default": 2000}
                 properties["max_tokens"] = {**budget, "minimum": 512} if is_write(tool.name) else budget
+            if tool.name in CORE:
+                tool.meta = {"anthropic/alwaysLoad": True}
         return catalog
 
     async def close(self):
@@ -225,18 +231,18 @@ class OperationGateway:
     async def _dispatch(self, name, arguments, compact, timings):
         if self._closed:
             raise ValueError("Gateway is closed")
-        args = dict(arguments)
-        if compact:
-            args.setdefault("max_tokens", 2000)
-        workspace = args.pop("workspace", "")
-        revision = args.pop("revision", "")
         before = time.monotonic()
         validators = self._catalog()[1]
         if name not in validators:
             raise ValueError(f"Tool {name!r} is not available in profile {self.profile!r}")
-        validators[name].validate(arguments)
-        if compact and is_write(name) and args["max_tokens"] < 512:
-            raise ValueError("Write operations require max_tokens >= 512 so their outcome can be acknowledged")
+        args = accept_arguments(validators[name].schema, arguments)
+        validators[name].validate(args)
+        if compact:
+            args.setdefault("max_tokens", 2000)
+            if is_write(name):  # The reply must have space to confirm the write.
+                args["max_tokens"] = max(args["max_tokens"], 512)
+        workspace = args.pop("workspace", "")
+        revision = args.pop("revision", "")
         timings["validation"] = round((time.monotonic() - before) * 1000, 2)
         if name == "cross_repo_search":
             from attocode_intel.service import SEARCH_WARMUP_WAIT
@@ -401,10 +407,13 @@ class OperationGateway:
         try:
             return bounded_compact(metadata, payload, budget)
         except ValueError:
-            if not is_write(name):
+            if is_write(name):
+                return bounded_compact({**metadata, "truncated": True},
+                                       {"status": "completed", "result_omitted": True}, budget)
+            if budget >= 2000:
                 raise
-            return bounded_compact({**metadata, "truncated": True},
-                                   {"status": "completed", "result_omitted": True}, budget)
+            # A limit that cannot hold one source line gives no answer. Agents then repeat the call.
+            return OperationGateway._compact(name, metadata, payload, min(2000, budget * 2))
 
     def _execute_sync(self, context, name, args, compact=False, timings=None):
         timings = timings if timings is not None else {}
@@ -749,6 +758,15 @@ class OperationGateway:
             )
 
 
+def _folder(path):
+    """Identify a folder on disk. Two spellings of one path are one folder."""
+    try:
+        info = os.stat(path)
+    except OSError:
+        return path
+    return info.st_dev, info.st_ino
+
+
 def create_mcp_server(gateway: OperationGateway, *, on_tool_start=None) -> Server:
     from attocode_intel import __version__
 
@@ -758,7 +776,8 @@ def create_mcp_server(gateway: OperationGateway, *, on_tool_start=None) -> Serve
     async def list_tools():
         return gateway.catalog(mcp=True)
 
-    @server.call_tool()
+    # The gateway validates each call after it maps the names that agents send.
+    @server.call_tool(validate_input=False)
     async def call_tool(name: str, arguments: dict):
         if on_tool_start is not None:
             on_tool_start(server.request_context.request_id)
@@ -779,12 +798,15 @@ def create_mcp_server(gateway: OperationGateway, *, on_tool_start=None) -> Serve
             # A client started in the home folder advertises home as its root.
             # Indexing all of home is not a useful default; --project ~ still selects it.
             home = Path.home().resolve()
-            paths = [path for path in paths if Path(path).resolve() != home]
+            paths = list({_folder(path): path for path in paths if Path(path).resolve() != home}.values())
             if len(paths) == 1:
                 arguments = {**arguments, "workspace": paths[0]}
             elif len(paths) > 1:
                 raise ValueError(f"Multiple workspace roots; supply workspace explicitly: {paths}")
-        return await gateway.execute_mcp(name, arguments)
+        try:
+            return await gateway.execute_mcp(name, arguments)
+        except ValidationError as error:
+            raise ValueError(f"Input validation error: {error.message}") from error
 
     @server.list_resources()
     async def list_resources():

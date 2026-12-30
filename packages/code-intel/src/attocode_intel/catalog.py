@@ -10,7 +10,8 @@ INSTRUCTIONS = (
     "If these tools are deferred (for example in Claude Code), load them with ToolSearch, for example "
     "'attocode-code-intel inspect_symbol'. For a known symbol, call inspect_symbol. For unfamiliar behavior, "
     "call bootstrap with a task_hint. Use search_symbols to find names, and impact_analysis and suggest_tests "
-    "to plan and check a change. Grep stays useful for literal text. Cite each excerpt range separately. "
+    "to plan and check a change. In a prompt for another agent, name these tools. "
+    "Grep stays useful for literal text. Cite each excerpt range separately. "
     "An incomplete index does not prove that a dependency is absent. {watch} Keep uncommitted code local."
 )
 # ponytail: two variants of one sentence; the server knows whether it watches files.
@@ -19,6 +20,8 @@ NOT_WATCHING = "This server does not watch files: after edits, call notify_file_
 INSTRUCTIONS, INSTRUCTIONS_NO_WATCH = INSTRUCTIONS.format(watch=WATCHING), INSTRUCTIONS.format(watch=NOT_WATCHING)
 PROFILES = ("daily", "full", "lean")
 COMPACT_PROFILES = frozenset({"daily", "lean"})
+# Claude Code hides MCP tools behind a tool search. These three load directly.
+CORE = frozenset({"inspect_symbol", "impact_analysis", "suggest_tests"})
 LEAN = frozenset({"bootstrap", "search_symbols", "inspect_symbol", "semantic_search",
                   "impact_analysis", "suggest_tests", "capabilities"})
 LEAN_INSTRUCTIONS = (
@@ -140,6 +143,44 @@ def compact_schema(node, names=False):
         del node["anyOf"], node["default"]
         node.update(next(option for option in options if option != {"type": "null"}))
     return node
+
+
+# Names that agents send for the same input.
+_SAME_INPUT = (
+    ("files", "changed_files", "file_path", "file", "path"),
+    ("symbol_name", "symbol", "name"),
+)
+
+
+def _takes_list(schema):
+    kinds = {option.get("type") for option in (schema, *schema.get("anyOf", ()))}
+    return "array" in kinds and "string" not in kinds
+
+
+def accept_arguments(schema, arguments):
+    """Rename a known alias to the one property that it can mean, and wrap a single value for a list.
+
+    A correct name always wins. An alias that fits no property, or more than one, stays for the validator.
+    """
+    properties = schema["properties"]
+    args = dict(arguments)
+    for names in _SAME_INPUT:
+        free = [name for name in names if name in properties and name not in args]
+        sent = [name for name in names if name in args and name not in properties]
+        if len(free) != 1 or not sent:
+            continue
+        values = []
+        for name in sent:
+            values += args[name] if isinstance(args[name], list) else [args[name]]
+        if _takes_list(properties[free[0]]):
+            value = [item for i, item in enumerate(values) if item not in values[:i]]
+        elif len(values) == 1:
+            value = values[0]
+        else:
+            continue
+        args = {name: item for name, item in args.items() if name not in sent} | {free[0]: value}
+    return {name: [value] if isinstance(value, str) and _takes_list(properties.get(name, {})) else value
+            for name, value in args.items()}
 
 
 def remote_available(name):
