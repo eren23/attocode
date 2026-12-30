@@ -843,66 +843,6 @@
    "CONTRIBUTING.md",
    "tests/test_transcribe.py"
   ],
-  "locbench/Standard-Labs__real-intent-102|full|body": [],
-  "locbench/Standard-Labs__real-intent-102|full|filebm25": [],
-  "locbench/Standard-Labs__real-intent-102|full|grep": [],
-  "locbench/Standard-Labs__real-intent-102|full|kw": [],
-  "locbench/Standard-Labs__real-intent-102|full|product": [],
-  "locbench/Standard-Labs__real-intent-102|title|body": [],
-  "locbench/Standard-Labs__real-intent-102|title|filebm25": [],
-  "locbench/Standard-Labs__real-intent-102|title|grep": [],
-  "locbench/Standard-Labs__real-intent-102|title|kw": [],
-  "locbench/Standard-Labs__real-intent-102|title|product": [],
-  "locbench/Standard-Labs__real-intent-27|full|body": [
-   "bigdbm/validate/email.py",
-   "bigdbm/schemas.py",
-   "bigdbm/validate/simple.py",
-   "bigdbm/validate/phone.py",
-   "bigdbm/client.py"
-  ],
-  "locbench/Standard-Labs__real-intent-27|full|filebm25": [
-   "bigdbm/validate/email.py",
-   "bigdbm/validate/phone.py",
-   "bigdbm/schemas.py",
-   "bigdbm/client.py",
-   "bigdbm/validate/simple.py"
-  ],
-  "locbench/Standard-Labs__real-intent-27|full|grep": [
-   "bigdbm/validate/email.py"
-  ],
-  "locbench/Standard-Labs__real-intent-27|full|kw": [
-   "bigdbm/validate/email.py",
-   "bigdbm/client.py",
-   "bigdbm/schemas.py",
-   "bigdbm/validate/phone.py",
-   "bigdbm/process/fill.py"
-  ],
-  "locbench/Standard-Labs__real-intent-27|full|product": [
-   "bigdbm/validate/email.py",
-   "bigdbm/validate/phone.py",
-   "bigdbm/client.py",
-   "bigdbm/schemas.py",
-   "bigdbm/process/fill.py"
-  ],
-  "locbench/Standard-Labs__real-intent-27|title|body": [
-   "bigdbm/validate/email.py",
-   "bigdbm/schemas.py",
-   "bigdbm/process/base.py",
-   "bigdbm/validate/__init__.py",
-   "bigdbm/format/csv.py"
-  ],
-  "locbench/Standard-Labs__real-intent-27|title|filebm25": [],
-  "locbench/Standard-Labs__real-intent-27|title|grep": [],
-  "locbench/Standard-Labs__real-intent-27|title|kw": [
-   "bigdbm/validate/email.py"
-  ],
-  "locbench/Standard-Labs__real-intent-27|title|product": [
-   "bigdbm/validate/email.py",
-   "bigdbm/schemas.py",
-   "bigdbm/process/base.py",
-   "bigdbm/validate/__init__.py",
-   "bigdbm/format/csv.py"
-  ],
   "locbench/alexa-pi__AlexaPi-188|full|body": [
    "CONTRIBUTING.md",
    "src/alexapi/device_platforms/magicmirrorplatform.py",
