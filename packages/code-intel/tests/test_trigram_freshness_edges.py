@@ -5,6 +5,7 @@ import pytest
 from attocode_intel._internal.integrations.context.trigram_index import TrigramIndex
 from attocode_intel.gateway import OperationGateway
 
+pytestmark = pytest.mark.usefixtures('inline_trigram_build')
 MARKER = 'REGRESSION:dirty fallback changed established file scope'
 
 

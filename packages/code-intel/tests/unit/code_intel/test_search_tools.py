@@ -89,7 +89,7 @@ class TestFastSearchExplain:
 # Selectivity threshold (direct fast_search call)
 # ---------------------------------------------------------------------------
 class TestFastSearchBuildFailure:
-    def test_explain_when_build_fails_shows_diagnostics(self, tmp_path: Path) -> None:
+    def test_explain_when_build_fails_shows_diagnostics(self, tmp_path: Path, inline_trigram_build) -> None:
         """When explain=True and index build fails, diagnostics should still appear."""
         from attocode_intel.tools import search_tools as st
 

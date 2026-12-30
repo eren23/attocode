@@ -4,6 +4,8 @@ import pytest
 from attocode_intel.gateway import OperationGateway
 from attocode_intel.tools import search_tools
 
+pytestmark = pytest.mark.usefixtures("inline_trigram_build")
+
 
 @pytest.fixture(autouse=True)
 def isolated_legacy_cache(monkeypatch):

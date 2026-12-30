@@ -107,7 +107,7 @@ The index is skipped and a full scan is used when:
 
 - **No extractable trigrams**: Patterns like `.*`, `\d+`, `[abc]+` have no literal character runs
 - **Threshold exceeded**: Too many files contain the required trigrams (broad query)
-- **Index not built**: Run `reindex` to build the trigram index
+- **No current index**: `fast_search` scans the files directly in a repository of up to 20,000 files. In a larger repository, it builds the index first.
 - **Index build failed**: Storage or permission errors during auto-build
 
 The `explain` mode tells you exactly which case applies.
@@ -119,7 +119,7 @@ The `explain` mode tells you exactly which case applies.
 | **Query type** | Regex patterns | Natural language |
 | **Matching** | Exact character sequences | Meaning / intent |
 | **Speed** | Instant (index lookup) | Slower (embedding + vector similarity) |
-| **Setup** | Auto-built on first use | Requires embedding model |
+| **Setup** | None. Large repositories build an index on first use | Requires embedding model |
 | **Best for** | "Find this exact code pattern" | "Find code that does X" |
 
 Use fast search when you know what the code looks like. Use semantic search when you know what the code does.

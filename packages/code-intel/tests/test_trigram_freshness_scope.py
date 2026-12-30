@@ -5,6 +5,8 @@ import pytest
 from attocode_intel._internal.integrations.context.trigram_index import TrigramIndex
 from attocode_intel.gateway import OperationGateway
 
+pytestmark = pytest.mark.usefixtures('inline_trigram_build')
+
 
 @pytest.mark.parametrize('operation', ['fast_search', 'regex_search', 'frecency_search'])
 async def test_dirty_fallback_keeps_index_file_exclusions(tmp_path, monkeypatch, operation):

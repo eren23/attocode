@@ -8,6 +8,7 @@ import pytest
 from attocode_intel._internal.integrations.context.semantic_search import SemanticSearchManager
 from attocode_intel.gateway import OperationGateway
 
+pytestmark = pytest.mark.usefixtures('inline_trigram_build')
 MARKER = 'REGRESSION:file metadata eliminated by content-only prefilter'
 SOURCE = '[project]\nname = "fixture"\n'
 
