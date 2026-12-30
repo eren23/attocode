@@ -13,6 +13,7 @@ from attocode_intel.gateway import OperationGateway
 from attocode_intel.request_context import RequestContext, bind_request
 from attocode_intel.tools.search_tools import _get_trigram_index
 
+pytestmark = pytest.mark.usefixtures('inline_trigram_build')
 MARKER = 'REGRESSION:live source excluded by stale trigram snapshot'
 INITIAL = 'def initial_probe():\n    return "amberfreshneedle"\n'
 EDITED = 'def edited_probe():\n    return "jadefreshneedle"\n'

@@ -10,6 +10,7 @@ import pytest
 from attocode_intel.gateway import OperationGateway
 from attocode_intel.tools import search_tools
 
+pytestmark = pytest.mark.usefixtures("inline_trigram_build")
 OLD = "amberfreshneedle"
 NEW = "jadefreshneedle"
 ROOT = "target.py"

@@ -60,6 +60,9 @@ _semantic_search_lock = threading.Lock()
 _trigram_index: TrigramIndex | None = None
 _trigram_index_lock = threading.Lock()
 
+# ponytail: one fixed limit. A direct scan of 5,600 files takes about 1 s, but the index build takes 20 s.
+_SCAN_FILE_LIMIT = 20_000
+
 
 def _get_semantic_search() -> SemanticSearchManager:
     """Lazily initialize the semantic search manager (thread-safe)."""
@@ -355,17 +358,35 @@ def _dirty_trigram_scan(pattern, case_insensitive, dirty):
     return bool(extract_required_trigrams(pattern, case_insensitive=case_insensitive))
 
 
+def _small_enough_to_scan(project_dir):
+    from pathlib import Path
+
+    from attocode_intel._internal.integrations.context.trigram_index import TrigramIndex
+
+    return len(TrigramIndex._enumerate_files(Path(project_dir))) <= _SCAN_FILE_LIMIT
+
+
+def _candidate_files(root, project_dir, candidates):
+    """Index paths start at the project folder, also when the search is in a subdirectory."""
+    from pathlib import Path
+
+    project = Path(project_dir).resolve()
+    return sorted(path for name in candidates if (path := project / name).is_relative_to(root))
+
+
 def _fallback_search_files(root, project_dir, within_index_scope):
     """Keep a dirty-index scan within the same file scope as its snapshot."""
     from pathlib import Path
 
+    if root.is_file():
+        return [root]
     if within_index_scope:
         from attocode_intel._internal.integrations.context.trigram_index import (
             TrigramIndex,
             _is_likely_binary,
         )
 
-        project = Path(project_dir)
+        project = Path(project_dir).resolve()
         files = []
         for relative in TrigramIndex._enumerate_files(project):
             path = project / relative
@@ -457,6 +478,9 @@ def fast_search(
                 index_status = f"trigram filter: {len(candidates)} candidates"
             else:
                 index_status = "no trigrams extractable or threshold exceeded, full scan"
+    elif _small_enough_to_scan(project_dir):
+        dirty = True  # Keep the file scope that an index has.
+        index_status = "direct scan"
     else:
         # Try to build the index on first use
         try:
@@ -511,7 +535,7 @@ def fast_search(
 
     # Determine files to search
     if candidates is not None:
-        files = sorted(root / c for c in candidates)
+        files = _candidate_files(root, project_dir, candidates)
     else:
         files = _fallback_search_files(root, project_dir, _dirty_trigram_scan(pattern, case_insensitive, dirty))
 
@@ -623,7 +647,7 @@ def regex_search(
 
     # Determine files to search
     if candidates is not None:
-        files = sorted(root / c for c in candidates)
+        files = _candidate_files(root, project_dir, candidates)
     else:
         files = _fallback_search_files(root, project_dir, _dirty_trigram_scan(pattern, case_insensitive, dirty))
 
@@ -736,7 +760,7 @@ def frecency_search(
 
     # Determine files to search
     if candidates is not None:
-        files = sorted(root / c for c in candidates)
+        files = _candidate_files(root, project_dir, candidates)
     else:
         within_index_scope = _dirty_trigram_scan(pattern, case_insensitive, dirty)
         all_files = _fallback_search_files(root, project_dir, within_index_scope)
