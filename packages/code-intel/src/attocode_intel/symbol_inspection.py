@@ -70,6 +70,9 @@ def scoped_references(service, symbol_name, file_path=None, line=None):
             seen.add(identity)
             unique.append(ref)
     data["references"] = unique
+    if not unique:
+        data["reference_caveat"] = ("No linked reference was found. This does not prove that the symbol is unused. "
+                                    "Do a text search for the name.")
     return data
 
 

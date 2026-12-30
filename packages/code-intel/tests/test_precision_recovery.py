@@ -102,13 +102,13 @@ async def test_transient_symbol_lookup_recovers_within_original_deadline(tmp_pat
 @pytest.mark.parametrize('mode, dynamic_caller, expected, lookups', [
     ('recover', False, 'verified', 5),
     ('recover', True, 'verified', 5),
-    ('ready', False, 'verified', 3),
+    ('ready', False, 'no_references', 3),
     ('persistent', False, 'not_resolved', 9),
     ('late_timeout', False, 'timeout', 4),
 ])
 async def test_null_lookup_without_static_callers_after_warmup(
         tmp_path, monkeypatch, mode, dynamic_caller, expected, lookups):
-    """Two nulls cannot establish an unused symbol; a resolved unused symbol can."""
+    """Two nulls cannot establish an unused symbol. An empty answer cannot either, until the server found references."""
     import asyncio
     import json
 

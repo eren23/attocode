@@ -1880,6 +1880,11 @@ def ts_parse_file(file_path: str, content: str | None = None, language: str = ""
                                                  "is_reexport": ntype == "export_statement",
                                                  "start_line": node.start_point[0] + 1})
                             continue
+                        if child.type == "identifier" and child.parent.type == "import_clause":
+                            bindings.append({"module": module, "names": ["default"],
+                                             "alias": _node_text(child, source_bytes), "is_from": True,
+                                             "start_line": node.start_point[0] + 1})
+                            continue
                         if child.type in {"namespace_import", "namespace_export"}:
                             identifier = next((item for item in child.named_children
                                                if item.type == "identifier"), None)
@@ -2051,6 +2056,9 @@ def ts_parse_file(file_path: str, content: str | None = None, language: str = ""
     # Process top-level nodes
     for child in root.children:
         _process_node(child)
+    if language in ("javascript", "typescript"):
+        from .syntax_evidence import dynamic_imports
+        imports.extend(dynamic_imports(root, source_bytes))
     if language == "go":
         for cls in classes:
             cls["methods"].sort(key=lambda method: method["start_line"])

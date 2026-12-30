@@ -167,10 +167,13 @@ class PrecisionSession:
                                            {"line": position[0], "col": position[1],
                                             "symbol_name": definition.qualified_name,
                                             "definition_key": json.dumps([definition.file_path, definition.start_line, definition.qualified_name])})
-                    self.verified_languages.add(language)
-                    answered = references is not None
+                    if references:
+                        self.verified_languages.add(language)
+                    # A server can answer [] before it has loaded the project. Accept an empty
+                    # answer only after the server has found references in this session.
+                    unused = references is not None and not candidates and language in self.verified_languages
                     outcomes.append({"language": language,
-                                     "status": "verified" if references or (answered and not candidates) else "no_references",
+                                     "status": "verified" if references or unused else "no_references",
                                      "symbol": definition.qualified_name, "references": len(references or [])})
             except Exception as exc:
                 status = "timeout" if isinstance(exc, TimeoutError) or isinstance(exc.__cause__, TimeoutError) else "failed"

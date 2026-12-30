@@ -54,7 +54,7 @@ class SymbolRef:
     """A reference (call site, import, or attribute access) to a symbol."""
 
     symbol_name: str        # "parse_file" or "CodeIndex.build"
-    ref_kind: str           # "call" | "import" | "attribute"
+    ref_kind: str           # "call" | "import" | "attribute" | "argument"
     file_path: str
     line: int
     source: str = "tree-sitter"  # "tree-sitter" | "regex" | "lsp"
