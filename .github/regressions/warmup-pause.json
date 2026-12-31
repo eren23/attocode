@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "profile": "unit",
+  "paths": [
+    "packages/code-intel/tests/test_warmup_pause.py"
+  ],
+  "cases": [
+    "test_warmup_pause::test_warmup_pauses_during_a_call",
+    "test_warmup_pause::test_symbol_index_pauses_during_a_call",
+    "test_warmup_pause::test_an_edit_stops_a_paused_symbol_index",
+    "test_warmup_pause::test_an_edit_does_not_wait_for_a_paused_lock_holder",
+    "test_warmup_pause::test_search_that_needs_the_index_resumes_the_warmup",
+    "test_warmup_pause::test_long_call_does_not_hold_the_warmup"
+  ],
+  "failures": {
+    "test_warmup_pause::test_warmup_pauses_during_a_call": {
+      "message": "REGRESSION: the warm-up competes with a running call",
+      "properties": {
+        "progressed": "true"
+      }
+    },
+    "test_warmup_pause::test_symbol_index_pauses_during_a_call": {
+      "message": "REGRESSION: the symbol index job competes with a running call",
+      "properties": {
+        "progressed": "true"
+      }
+    }
+  }
+}
