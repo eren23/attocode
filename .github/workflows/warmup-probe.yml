@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        variant: [nowarm, 'switch0.0005', 'switch0.0001', gate]
+        scenario: [cold, restart, inspect]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -23,4 +23,4 @@ jobs:
       - run: |
           git clone -q --depth 1 --branch 5.1 https://github.com/django/django /tmp/django
           git -C /tmp/django ls-files | wc -l
-      - run: uv run --no-sync python eval/usage/warmup_probe.py run ${{ matrix.variant }} /tmp/django
+      - run: uv run --no-sync python eval/usage/warmup_probe.py run ${{ matrix.scenario }} /tmp/django
