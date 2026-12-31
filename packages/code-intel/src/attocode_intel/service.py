@@ -17,6 +17,7 @@ from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from attocode_intel._internal.integrations.context.hydration import BackgroundPause
 from attocode_intel._internal.integrations.utilities.token_estimate import estimate_tokens
 from attocode_intel.config import CodeIntelConfig
 from attocode_intel.project_dir import cache_folder
@@ -83,6 +84,8 @@ class CodeIntelService:
         self._config = config or CodeIntelConfig(project_dir=self._project_dir)
         self._scoring_config: SearchScoringConfig | None = None  # Optional override
         self._context_config: ContextAssemblyConfig | None = None  # Optional override
+
+        self.background = BackgroundPause()
 
         # Lazy singletons
         self._init_lock = threading.Lock()
@@ -199,6 +202,7 @@ class CodeIntelService:
                     from attocode_intel._internal.integrations.context.ast_service import ASTService
                     from attocode_intel.request_context import current_request
                     svc = ASTService(self._project_dir) if current_request.get() else ASTService.get_instance(self._project_dir)
+                    svc.background = self.background
                     if current_request.get():
                         svc._context_mgr.max_files = int(os.environ.get("ATTOCODE_INTEL_MAX_FILES", "100000"))
                     if not svc.initialized:
@@ -312,7 +316,8 @@ class CodeIntelService:
 
                     kwargs: dict[str, object] = {"root_dir": self._project_dir,
                                                  "ast_lookup": self._cached_search_ast,
-                                                 "discovery_snapshot": self._cached_discovery_snapshot}
+                                                 "discovery_snapshot": self._cached_discovery_snapshot,
+                                                 "background": self.background}
                     if current_request.get():
                         # Match structural discovery without starting AST hydration.
                         kwargs["max_files"] = int(os.environ.get("ATTOCODE_INTEL_MAX_FILES", "100000"))

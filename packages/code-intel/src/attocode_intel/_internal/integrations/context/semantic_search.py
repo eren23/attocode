@@ -23,6 +23,7 @@ from itertools import islice
 from pathlib import Path
 from typing import Any
 
+from attocode_intel._internal.integrations.context.hydration import BackgroundPause
 from attocode_intel._internal.integrations.context.index_probe import (
     IndexProbe,
     activate,
@@ -383,6 +384,7 @@ class SemanticSearchManager:
     ast_lookup: Any = field(default=None, repr=False)
     discovery_snapshot: Any = field(default=None, repr=False)
     index_probe: IndexProbe | None = field(default=None, repr=False)
+    background: BackgroundPause = field(default_factory=BackgroundPause, repr=False)
     max_files: int = field(default=2000, kw_only=True)
     _candidate_discovery: tuple[int, dict[str, int | bool]] | None = field(default=None, repr=False)
     _warmup_reused_asts: int = field(default=0, repr=False)
@@ -1371,6 +1373,7 @@ class SemanticSearchManager:
 
     def _open_body_db(self) -> sqlite3.Connection | None:
         """Open the optional FTS5 index; classic BM25 remains the fallback."""
+        self.background.resume()  # A paused warm-up can hold the lock.
         # Schema setup and invalidation share the same lock as index writes.
         # Otherwise initial schema creation can race a background warm-up.
         with self._kw_cache_lock:
@@ -1586,7 +1589,7 @@ class SemanticSearchManager:
             root_real = os.path.realpath(self.root_dir)
             with measure('body.stat'):
                 for file_info in ctx._files:
-                    if self._closed:
+                    if self._warmup_stopped():
                         return
                     try:
                         # Discovery can include symlinks. Never read or persist
@@ -1630,7 +1633,7 @@ class SemanticSearchManager:
                             execute("DELETE FROM metadata WHERE key=?", (_GO_BODY_FORMAT + path,))
                 with measure('body.files'):
                     for path in sorted(stale):
-                        if self._closed:
+                        if self._warmup_stopped():
                             return
                         count("body.files_started")
                         abs_path, mtime, size = current[path]
@@ -1704,6 +1707,11 @@ class SemanticSearchManager:
         if not (self._kw_index_built and (self._body_index_built or not self._body_index_available)):
             self._schedule_body_index()
 
+    def _warmup_stopped(self) -> bool:
+        """Let a running tool call go first. Return True when the manager is closed."""
+        self.background.wait()
+        return self._closed
+
     def _warm_candidate_indexes(self) -> None:
         # One fresh profile per attempt; ordinary clients retain no diagnostics.
         if self.index_probe is not None:
@@ -1739,7 +1747,7 @@ class SemanticSearchManager:
 
             # One file discovery serves all three steps. A new context per step
             # discovered the files and built the dependency graph three times.
-            ctx = CodebaseContextManager(root_dir=self.root_dir, max_files=self.max_files, cancelled=lambda: self._closed)
+            ctx = CodebaseContextManager(root_dir=self.root_dir, max_files=self.max_files, cancelled=self._warmup_stopped)
             if self.discovery_snapshot is not None:
                 with measure("keyword.discovery_reuse"):
                     try:
@@ -1784,7 +1792,8 @@ class SemanticSearchManager:
                 self._body_failed_at = time.monotonic()
 
     def wait_for_body_index(self, timeout: float = 30.0) -> bool:
-        """Wait for background warm-up in tests and explicit offline evaluations."""
+        """Wait for the background warm-up."""
+        self.background.resume()
         worker = self._body_thread
         if worker is not None:
             worker.join(timeout=timeout)
@@ -2336,6 +2345,7 @@ class SemanticSearchManager:
 
     def _open_kw_cache_db(self) -> sqlite3.Connection | None:
         """Open the keyword index cache database. Returns None on failure."""
+        self.background.resume()  # A paused warm-up can hold the lock.
         with self._kw_cache_lock:
             return self._open_kw_cache_db_unlocked()
 
@@ -2451,7 +2461,7 @@ class SemanticSearchManager:
                     for doc in docs
                 )
                 for batch in _sql_batches(rows):
-                    if self._closed:
+                    if self._warmup_stopped():
                         return
                     execute(
                         "INSERT OR REPLACE INTO kw_docs "
@@ -2523,6 +2533,9 @@ class SemanticSearchManager:
 
                 docs: list[_KeywordDoc] = []
                 for row in doc_rows:
+                    if self._warmup_stopped():
+                        conn.close()
+                        return None
                     if row[1] in exclude:
                         continue
                     docs.append(_KeywordDoc(
@@ -2582,7 +2595,7 @@ class SemanticSearchManager:
         file_meta: dict[str, tuple[bool, bool]] = {}  # rel -> (is_config, is_test)
         with measure('keyword.stat'):
             for f in ctx._files:
-                if self._closed:
+                if self._warmup_stopped():
                     return
                 try:
                     mtime = os.path.getmtime(f.path)
@@ -2612,7 +2625,7 @@ class SemanticSearchManager:
         # Parse only files that need updating
         with measure('keyword.files'):
             for rel in files_to_parse:
-                if self._closed:
+                if self._warmup_stopped():
                     return
                 count("keyword.files_started")
                 entry = current_files.get(rel)
@@ -2787,7 +2800,7 @@ class SemanticSearchManager:
         with measure('keyword.frequencies'):
             df: dict[str, int] = {}
             for doc in docs:
-                if self._closed:
+                if self._warmup_stopped():
                     return
                 for term in doc.term_freqs:
                     df[term] = df.get(term, 0) + 1

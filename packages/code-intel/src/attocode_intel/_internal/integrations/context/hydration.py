@@ -5,8 +5,10 @@ and tracks progressive indexing state across phases.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+import threading
 import time
+from contextlib import contextmanager
+from dataclasses import dataclass, field
 
 # Tier constants
 TIER_SMALL = "small"
@@ -26,6 +28,45 @@ _SKELETON_BUDGETS = {
     TIER_LARGE: 300,
     TIER_HUGE: 200,
 }
+
+
+# ponytail: one fixed limit in seconds, for a call that waits for a background job in an unknown way.
+PAUSE_LIMIT = 10.0
+
+
+class BackgroundPause:
+    """Let a running tool call go before the background index jobs.
+
+    A job shares one Python process with the call and makes it many times slower.
+    One worker runs the calls of a workspace, so only one call is active at a time.
+    """
+
+    def __init__(self) -> None:
+        self._free = threading.Event()
+        self._free.set()
+        self._caller = 0
+        self._until = 0.0
+
+    @contextmanager
+    def call(self):
+        """Pause the background jobs while a tool call runs."""
+        self._caller = threading.get_ident()
+        self._until = time.monotonic() + PAUSE_LIMIT
+        self._free.clear()
+        try:
+            yield
+        finally:
+            self._free.set()
+
+    def resume(self) -> None:
+        """End the pause, because the call needs a job or a lock that a job can hold."""
+        if threading.get_ident() == self._caller:
+            self._free.set()
+
+    def wait(self) -> None:
+        """Wait in a background job until no call runs. The call itself never waits."""
+        if not self._free.is_set() and threading.get_ident() != self._caller:
+            self._free.wait(max(0.0, self._until - time.monotonic()))
 
 
 def classify_tier(source_file_count: int) -> str:

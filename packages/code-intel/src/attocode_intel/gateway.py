@@ -369,7 +369,8 @@ class OperationGateway:
 
         def execute():
             if not cancellation.requested.is_set():
-                return worker_context.run(self._execute_sync, context, name, args, compact, timings)
+                with context.service.background.call():
+                    return worker_context.run(self._execute_sync, context, name, args, compact, timings)
 
         def completed(future):
             # Cancellation of the awaiting caller must not mark a running worker idle.
