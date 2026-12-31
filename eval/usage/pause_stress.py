@@ -167,10 +167,42 @@ async def same(project):
     print("compared", len(requests), "different", different, flush=True)
 
 
+async def edit(project, first, delay):
+    """Edit a file at a fixed time after the first call. Compare three servers."""
+    versions = {"off": {"NO_PAUSE": "1"}, "main": {}, "early": {"CANDIDATE": "1"}}
+    marker = "stress_marker_edit"
+    target = project / "stress_edit.py"
+    for number in range(2):
+        for name, env in versions.items():
+            shutil.rmtree(project / ".attocode", ignore_errors=True)
+            target.unlink(missing_ok=True)
+            trace = Path(tempfile.mkdtemp()) / "trace"
+            async with server(project, ATTOCODE_INTEL_TRACE=str(trace), **env) as s:
+                begin = time.monotonic()
+                await timed(s, *(("fast_search", {"pattern": marker}) if first == "search" else ("inspect_symbol", {"symbol_name": "Config"})))
+                opened = time.monotonic() - begin
+                await asyncio.sleep(delay)
+                target.write_text(f"def {marker}():\n    return 1\n")
+                took, _, text = await timed(s, "fast_search", {"pattern": marker})
+                assert target.name in text
+                took2, _, text = await timed(s, "search_symbols", {"name": marker})
+                assert target.name in text
+                while True:
+                    _, _, text = await timed(s, "semantic_search", {"query": marker})
+                    if '"status":"ready"' in text.replace(" ", "") or time.monotonic() - begin > 120:
+                        break
+                    await asyncio.sleep(0.5)
+                ready = time.monotonic() - begin
+                assert target.name in text, text[:300]
+            rows = [json.loads(line) for line in trace.read_text().splitlines()]
+            detail = {k: round(v / 1000, 1) for k, v in rows[1]["timings_ms"].items() if v > 300}
+            print("EDIT", name, number, json.dumps({"first": round(opened, 1), "search_after_edit": round(took, 1), "symbol_after_edit": round(took2, 1), "ready": round(ready, 1), "detail": detail}), flush=True)
+
+
 if __name__ == "__main__":
     mode = sys.argv[1]
     if mode == "serve":
         serve()
     else:
         root = Path(sys.argv[2]).resolve()
-        asyncio.run({"random": lambda: randomly(root, int(sys.argv[3])), "pair": lambda: pair(root), "same": lambda: same(root)}[mode]())
+        asyncio.run({"random": lambda: randomly(root, int(sys.argv[3])), "pair": lambda: pair(root), "same": lambda: same(root), "edit": lambda: edit(root, sys.argv[3], float(sys.argv[4]))}[mode]())

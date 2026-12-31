@@ -621,6 +621,8 @@ class ASTService:
         def _worker():
             try:
                 self._run_hydration()
+            except InterruptedError:
+                pass
             except Exception:
                 logger.error("Hydration worker crashed", exc_info=True)
 
@@ -642,6 +644,10 @@ class ASTService:
         """Let a running tool call go first. Return True when hydration must stop."""
         self.background.wait()
         return self._hydration_stop.is_set()
+
+    def _check_hydration(self) -> None:
+        if self._hydration_stopped():
+            raise InterruptedError("Hydration stopped")
 
     def _run_hydration(self) -> None:
         """Background hydration loop: parse remaining files, index refs."""
@@ -699,7 +705,7 @@ class ASTService:
         if dep_graph is None or not dep_graph.forward:
             self._context_mgr._dep_graph = build_dependency_graph(
                 ctx_files, self._root_dir, ast_cache=dict(cache_snapshot),
-                check_cancelled=self.background.wait,
+                check_cancelled=self._check_hydration if os.environ.get("CANDIDATE") else self.background.wait,
             )
         dep_graph = self._context_mgr.dependency_graph
         if dep_graph:

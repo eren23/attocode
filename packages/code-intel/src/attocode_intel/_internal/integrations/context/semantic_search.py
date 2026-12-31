@@ -1635,6 +1635,8 @@ class SemanticSearchManager:
                     for path in sorted(stale):
                         if self._warmup_stopped():
                             return
+                        if os.environ.get("CANDIDATE") and generation != self._body_generation:
+                            break
                         count("body.files_started")
                         abs_path, mtime, size = current[path]
                         ext = os.path.splitext(path)[1].lower()
@@ -2625,7 +2627,7 @@ class SemanticSearchManager:
         # Parse only files that need updating
         with measure('keyword.files'):
             for rel in files_to_parse:
-                if self._warmup_stopped():
+                if self._warmup_stopped() or (os.environ.get("CANDIDATE") and generation != self._body_generation):
                     return
                 count("keyword.files_started")
                 entry = current_files.get(rel)
