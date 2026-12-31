@@ -12,10 +12,12 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest]
-        mode: ['random 1', 'random 2', 'random 3']
-        pause: ['on', 'off']
+        mode: [same]
+        second: ['1', '']
+        seed: ['random', '0']
         repo:
           - {name: django/django, ref: '5.1'}
+          - {name: gohugoio/hugo, ref: v0.140.0}
           - {name: tokio-rs/tokio, ref: tokio-1.42.0}
     steps:
       - uses: actions/checkout@v4
@@ -28,7 +30,8 @@ jobs:
       - run: git clone -q --depth 1 --branch ${{ matrix.repo.ref }} https://github.com/${{ matrix.repo.name }} "$RUNNER_TEMP/project"
       - env:
           MODE: ${{ matrix.mode }}
-          NO_PAUSE: ${{ matrix.pause == 'off' && '1' || '' }}
+          SECOND: ${{ matrix.second }}
+          PYTHONHASHSEED: ${{ matrix.seed }}
         run: |
           set -- $MODE
           uv run --no-sync python eval/usage/pause_stress.py "$1" "$RUNNER_TEMP/project" ${2:-}

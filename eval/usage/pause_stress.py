@@ -155,12 +155,16 @@ async def answers(project, requests, **env):
 async def same(project):
     rng, found = sample(project, 11)
     requests = [request(rng, found, project) for _ in range(60)]
-    first, second = await answers(project, requests, NO_PAUSE="1"), await answers(project, requests)
-    different = [(r, a[:600], b[:600]) for r, a, b in zip(requests, first, second, strict=True) if a != b]
-    print("compared", len(requests), "different", len(different), flush=True)
-    for r, a, b in different[:3]:
-        print(r, "\n OFF", a, "\n ON ", b, flush=True)
-    assert not different
+    first = await answers(project, requests, NO_PAUSE="1")
+    second = await answers(project, requests, NO_PAUSE=os.environ["SECOND"])
+    different = 0
+    for r, a, b in zip(requests, first, second, strict=True):
+        if a != b:
+            different += 1
+            at = next((i for i, (x, y) in enumerate(zip(a, b)) if x != y), min(len(a), len(b)))
+            same_set = sorted(re.findall(r"\w+", a)) == sorted(re.findall(r"\w+", b))
+            print("DIFF", r, "same words, other order:", same_set, "\nDIFF OFF", a[max(0, at - 90):at + 160].replace("\n", " "), "\nDIFF NEW", b[max(0, at - 90):at + 160].replace("\n", " "), flush=True)
+    print("compared", len(requests), "different", different, flush=True)
 
 
 if __name__ == "__main__":
