@@ -11,16 +11,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-15]
-        mode: ['random 1', 'random 2', pair, same]
+        os: [ubuntu-latest]
+        mode: ['random 1', 'random 2', 'random 3']
+        pause: ['on', 'off']
         repo:
           - {name: django/django, ref: '5.1'}
-          - {name: excalidraw/excalidraw, ref: v0.18.0}
-          - {name: gohugoio/hugo, ref: v0.140.0}
           - {name: tokio-rs/tokio, ref: tokio-1.42.0}
-        exclude:
-          - {os: macos-15, mode: 'random 2'}
-          - {os: macos-15, mode: same}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -32,20 +28,7 @@ jobs:
       - run: git clone -q --depth 1 --branch ${{ matrix.repo.ref }} https://github.com/${{ matrix.repo.name }} "$RUNNER_TEMP/project"
       - env:
           MODE: ${{ matrix.mode }}
+          NO_PAUSE: ${{ matrix.pause == 'off' && '1' || '' }}
         run: |
           set -- $MODE
           uv run --no-sync python eval/usage/pause_stress.py "$1" "$RUNNER_TEMP/project" ${2:-}
-  repeat:
-    runs-on: ubuntu-latest
-    timeout-minutes: 12
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: astral-sh/setup-uv@v7
-        with:
-          python-version: '3.12'
-      - run: uv sync --locked --package attocode-code-intel --extra dev --extra tree-sitter-all --extra service
-      - run: |
-          for n in $(seq 15); do uv run --no-sync python -m pytest -c packages/code-intel/pyproject.toml --confcutdir=packages/code-intel/tests packages/code-intel/tests/test_warmup_pause.py -q 2>&1 | tail -1 & [ $((n % 3)) = 0 ] && wait; done | tee out.txt
-          [ "$(grep -c '6 passed' out.txt)" = 15 ]

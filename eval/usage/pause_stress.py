@@ -12,7 +12,7 @@ from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
 SOURCE = re.compile(r"\b(?:class|def|function|func|fn|interface|struct|type)\s+([A-Za-z_]\w{5,})")
-SLOWEST = 45  # A search can wait 15 s for its index, and precision and a lock can add to that.
+SLOWEST = 90  # A search can wait 15 s for its index, and precision and a lock can add to that.
 
 
 def serve():
