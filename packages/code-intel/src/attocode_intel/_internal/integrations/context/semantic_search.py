@@ -18,12 +18,12 @@ import sqlite3
 import subprocess
 import threading
 import time
-from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
 from itertools import islice
 from pathlib import Path
 from typing import Any
 
+from attocode_intel._internal.integrations.context.hydration import BackgroundPause
 from attocode_intel._internal.integrations.context.index_probe import (
     IndexProbe,
     activate,
@@ -367,11 +367,6 @@ def _file_order(results: list[SemanticSearchResult]) -> list[str]:
     return list(dict.fromkeys(result.file_path for result in results))
 
 
-# ponytail: one fixed limit in seconds. The warm-up can hold the index lock, so a call that
-# needs the lock waits for this time at most. Pause outside the lock if that wait matters.
-_WARMUP_PAUSE = 2.0
-
-
 @dataclass(slots=True)
 class SemanticSearchManager:
     """Manages semantic search over a codebase.
@@ -389,6 +384,7 @@ class SemanticSearchManager:
     ast_lookup: Any = field(default=None, repr=False)
     discovery_snapshot: Any = field(default=None, repr=False)
     index_probe: IndexProbe | None = field(default=None, repr=False)
+    background: BackgroundPause = field(default_factory=BackgroundPause, repr=False)
     max_files: int = field(default=2000, kw_only=True)
     _candidate_discovery: tuple[int, dict[str, int | bool]] | None = field(default=None, repr=False)
     _warmup_reused_asts: int = field(default=0, repr=False)
@@ -419,8 +415,6 @@ class SemanticSearchManager:
     _body_failed_at: float = field(default=0.0, repr=False)
     _body_thread: threading.Thread | None = field(default=None, repr=False)
     _body_state_lock: threading.Lock = field(default_factory=threading.Lock, repr=False)
-    _call_finished: threading.Event = field(default_factory=threading.Event, repr=False)
-    _pause_until: float = field(default=0.0, repr=False)
     _warmup_stage: str = field(default="idle", repr=False)
     _warmup_started: float = field(default=0.0, repr=False)
     _warmup_finished: float = field(default=0.0, repr=False)
@@ -437,7 +431,6 @@ class SemanticSearchManager:
     def __post_init__(self) -> None:
         if self.index_probe is None and os.environ.get("ATTOCODE_INTEL_INDEX_PROBE") == "1":
             self.index_probe = IndexProbe()
-        self._call_finished.set()
         # Defer provider creation to first use (_ensure_provider) to avoid
         # 5-15s model-load latency on construction.
         self._provider = None
@@ -1380,6 +1373,7 @@ class SemanticSearchManager:
 
     def _open_body_db(self) -> sqlite3.Connection | None:
         """Open the optional FTS5 index; classic BM25 remains the fallback."""
+        self.background.resume()  # A paused warm-up can hold the lock.
         # Schema setup and invalidation share the same lock as index writes.
         # Otherwise initial schema creation can race a background warm-up.
         with self._kw_cache_lock:
@@ -1713,20 +1707,9 @@ class SemanticSearchManager:
         if not (self._kw_index_built and (self._body_index_built or not self._body_index_available)):
             self._schedule_body_index()
 
-    @contextmanager
-    def foreground(self):
-        """Pause the warm-up while a tool call runs. Together they make the call many times slower."""
-        self._pause_until = time.monotonic() + _WARMUP_PAUSE
-        self._call_finished.clear()
-        try:
-            yield
-        finally:
-            self._call_finished.set()
-
     def _warmup_stopped(self) -> bool:
         """Let a running tool call go first. Return True when the manager is closed."""
-        if not self._call_finished.is_set() and threading.current_thread() is self._body_thread:
-            self._call_finished.wait(max(0.0, self._pause_until - time.monotonic()))
+        self.background.wait()
         return self._closed
 
     def _warm_candidate_indexes(self) -> None:
@@ -1809,8 +1792,8 @@ class SemanticSearchManager:
                 self._body_failed_at = time.monotonic()
 
     def wait_for_body_index(self, timeout: float = 30.0) -> bool:
-        """Wait for the background warm-up. A call that waits here must not pause it."""
-        self._call_finished.set()
+        """Wait for the background warm-up."""
+        self.background.resume()
         worker = self._body_thread
         if worker is not None:
             worker.join(timeout=timeout)
@@ -2362,6 +2345,7 @@ class SemanticSearchManager:
 
     def _open_kw_cache_db(self) -> sqlite3.Connection | None:
         """Open the keyword index cache database. Returns None on failure."""
+        self.background.resume()  # A paused warm-up can hold the lock.
         with self._kw_cache_lock:
             return self._open_kw_cache_db_unlocked()
 

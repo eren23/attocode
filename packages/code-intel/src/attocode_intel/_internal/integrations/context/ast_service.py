@@ -41,6 +41,7 @@ from attocode_intel._internal.integrations.context.cross_references import (
 )
 from attocode_intel._internal.integrations.context.hydration import (
     TIER_SMALL,
+    BackgroundPause,
     HydrationState,
     classify_tier,
     skeleton_budget,
@@ -89,6 +90,7 @@ class ASTService:
         self._reference_indexed_files: set[str] = set()
         self._hydration_thread: threading.Thread | None = None
         self._hydration_stop: threading.Event = threading.Event()
+        self.background = BackgroundPause()
         # Persistent index store
         if store is not None:
             self._store = store
@@ -630,10 +632,16 @@ class ASTService:
     def stop_hydration(self) -> None:
         """Stop background hydration if running."""
         self._hydration_stop.set()
+        self.background.resume()
         t = self._hydration_thread
         if t is not None and t.is_alive():
             t.join(timeout=5.0)
         self._hydration_thread = None
+
+    def _hydration_stopped(self) -> bool:
+        """Let a running tool call go first. Return True when hydration must stop."""
+        self.background.wait()
+        return self._hydration_stop.is_set()
 
     def _run_hydration(self) -> None:
         """Background hydration loop: parse remaining files, index refs."""
@@ -661,11 +669,11 @@ class ASTService:
         # Phase 2a: Parse remaining files and index definitions
         batch_size = 50
         for i in range(0, len(remaining), batch_size):
-            if self._hydration_stop.is_set():
+            if self._hydration_stopped():
                 return
             batch = remaining[i:i + batch_size]
             for fi in batch:
-                if self._hydration_stop.is_set():
+                if self._hydration_stopped():
                     return
                 self.ensure_file_parsed(fi.relative_path)
 
@@ -676,7 +684,7 @@ class ASTService:
         except RuntimeError:
             cache_snapshot = list(self._ast_cache.items())
         for rel, ast in cache_snapshot:
-            if self._hydration_stop.is_set():
+            if self._hydration_stopped():
                 return
             if rel not in self._reference_indexed_files:
                 self._index_references(rel, ast)
@@ -691,6 +699,7 @@ class ASTService:
         if dep_graph is None or not dep_graph.forward:
             self._context_mgr._dep_graph = build_dependency_graph(
                 ctx_files, self._root_dir, ast_cache=dict(cache_snapshot),
+                check_cancelled=self.background.wait,
             )
         dep_graph = self._context_mgr.dependency_graph
         if dep_graph:
@@ -702,7 +711,7 @@ class ASTService:
         if self._store:
             try:
                 for offset in range(0, len(cache_snapshot), 100):
-                    if self._hydration_stop.is_set():
+                    if self._hydration_stopped():
                         return
                     batch = []
                     for rel, ast in cache_snapshot[offset:offset + 100]:
