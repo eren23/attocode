@@ -1,8 +1,8 @@
 # Code Intelligence Roadmap
 
-## Current state — 2026-12-02
+## Current state — 2026-12-31
 
-This checkout targets `attocode-code-intel` **0.1.42**. The root agent was
+This checkout targets `attocode-code-intel` **0.1.43**. The root agent was
 retired on 2026-10-16 (PR #222) and is preserved at the `agent-archive-2026-10-16`
 tag. Read the [workstream](intelligence-workstream.md) for release and experiment
 evidence, the [quality guide](intelligence-quality.md) for bounded checks, and the
@@ -28,6 +28,7 @@ authorize another broad run or cloud rental.
 
 | Record | Delivered or diagnosed behavior | Completion evidence / limits |
 | --- | --- | --- |
+| 0.1.43 daily agent use | Accept common argument names, search without an index, and find references through default exports, components and values | [Release notes](intelligence-0.1.43.md): 41 cases failed before the changes and pass now. The `alwaysLoad` marks are a trial. 0 references do not prove that a symbol is unused. |
 | 0.1.42 client bridge diagnostics | Redact `mcp.client.streamable_http` log payloads during the stdio-to-HTTP client bridge lifetime | [Release notes](intelligence-0.1.42.md): four CLI cases and three logging tests. Typed protocol behavior stays unchanged. No general replay, reconnection or completion guarantee. |
 | 0.1.41 service reset delay | Report the rounded-up wait until the oldest live request expires | [Release notes](intelligence-0.1.41.md): four ASGI cases and stronger HTTP selection/isolation coverage. Admission and defaults remain unchanged. No distributed-quota or broad concurrency claim. |
 | 0.1.40 resource profile parity | Advertise only templates whose backing operations belong to the active MCP catalog | [Release notes](intelligence-0.1.40.md): seven stdio cases and authenticated remote controls. Direct reads retain profile and repository checks. No discovery-latency or broad transport claim. |

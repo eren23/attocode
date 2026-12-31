@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [Intelligence 0.1.43] - 2026-12-31
+
+### Fixed
+
+- Find references through default exports, dynamic imports, JSX components, functions as values and inherited path aliases.
+- Accept an empty language-server answer as `verified` only after that server found references in the session.
+- Return matches for `fast_search`, `regex_search` and `frecency_search` with `path` when the server uses an index.
+- Count two spellings of one folder as one project.
+- Preserve client settings that the installer cannot read or parse. Report the path and exit with status 1.
+
+### Changed
+
+- Accept known wrong argument names and single values in place of lists. Raise token limits that are too low for a result.
+- Scan files directly in `fast_search` when no current index exists. Repositories with more than 20,000 files still build the index.
+- Mark `inspect_symbol`, `impact_analysis` and `suggest_tests` with `anthropic/alwaysLoad`. This is a trial for Claude Code.
+- State that 0 references do not prove that a symbol is unused.
+
 ## [Intelligence 0.1.42] - 2026-12-02
 
 ### Fixed
