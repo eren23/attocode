@@ -23,6 +23,8 @@ SSE and the historical CLI commands remain compatibility paths. New installation
 
 ## Daily workflow and result contract
 
+From 0.1.44, the background index jobs pause while a tool call runs. See the [0.1.44 release notes](intelligence-0.1.44.md).
+
 From 0.1.43, the server accepts common wrong argument names, searches without an index, and finds more references.
 0 references do not prove that a symbol is unused. See the [0.1.43 release notes](intelligence-0.1.43.md).
 
