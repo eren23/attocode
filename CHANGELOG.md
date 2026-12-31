@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [Intelligence 0.1.44] - 2026-12-31
+
+### Fixed
+
+- Pause the search and symbol index jobs while a tool call runs. The second call after a start no longer competes with them.
+
 ## [Intelligence 0.1.43] - 2026-12-31
 
 ### Fixed

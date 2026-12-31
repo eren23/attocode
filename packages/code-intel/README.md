@@ -43,6 +43,9 @@ To use the latest source, install from a clone of this repository: `uv tool inst
 
 ## What your agent gets
 
+Version 0.1.44 pauses the background index jobs while a tool call runs, so calls right after a start are faster.
+See the [0.1.44 release notes](https://github.com/eren23/attocode/blob/main/docs/intelligence-0.1.44.md) for measurements and limits.
+
 Version 0.1.43 accepts the argument names that agents often send, and searches text without an index in repositories of up to 20,000 files.
 It also finds references through default exports, JSX components, dynamic imports and functions as values.
 See the [0.1.43 release notes](https://github.com/eren23/attocode/blob/main/docs/intelligence-0.1.43.md) for limits and upgrade instructions.

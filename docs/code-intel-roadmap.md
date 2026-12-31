@@ -2,7 +2,7 @@
 
 ## Current state — 2026-12-31
 
-This checkout targets `attocode-code-intel` **0.1.43**. The root agent was
+This checkout targets `attocode-code-intel` **0.1.44**. The root agent was
 retired on 2026-10-16 (PR #222) and is preserved at the `agent-archive-2026-10-16`
 tag. Read the [workstream](intelligence-workstream.md) for release and experiment
 evidence, the [quality guide](intelligence-quality.md) for bounded checks, and the
@@ -28,6 +28,7 @@ authorize another broad run or cloud rental.
 
 | Record | Delivered or diagnosed behavior | Completion evidence / limits |
 | --- | --- | --- |
+| 0.1.44 calls during indexing | Pause the search and symbol index jobs while a tool call runs | [Release notes](intelligence-0.1.44.md): the second call in Django took 4.7 to 13.3 s before and takes less than 2 s now. An edit during indexing can still make a call take more than 10 s. |
 | 0.1.43 daily agent use | Accept common argument names, search without an index, and find references through default exports, components and values | [Release notes](intelligence-0.1.43.md): 41 cases failed before the changes and pass now. The `alwaysLoad` marks are a trial. 0 references do not prove that a symbol is unused. |
 | 0.1.42 client bridge diagnostics | Redact `mcp.client.streamable_http` log payloads during the stdio-to-HTTP client bridge lifetime | [Release notes](intelligence-0.1.42.md): four CLI cases and three logging tests. Typed protocol behavior stays unchanged. No general replay, reconnection or completion guarantee. |
 | 0.1.41 service reset delay | Report the rounded-up wait until the oldest live request expires | [Release notes](intelligence-0.1.41.md): four ASGI cases and stronger HTTP selection/isolation coverage. Admission and defaults remain unchanged. No distributed-quota or broad concurrency claim. |
