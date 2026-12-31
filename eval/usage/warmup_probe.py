@@ -22,8 +22,8 @@ def serve(variant):
 
     M._warm_candidate_indexes = timed
     if variant == "off":
-        from attocode_intel._internal.integrations.context import semantic_search
-        semantic_search._WARMUP_PAUSE = 0
+        from attocode_intel._internal.integrations.context import hydration
+        hydration.PAUSE_LIMIT = 0
     sys.argv = ["attocode-code-intel", *sys.argv[3:]]
     main()
 
