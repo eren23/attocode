@@ -133,17 +133,20 @@ async def test_an_edit_stops_a_paused_symbol_index(tmp_path, monkeypatch, hydrat
 
 async def test_an_edit_does_not_wait_for_a_paused_lock_holder(tmp_path, monkeypatch, warmed):
     monkeypatch.setattr(hydration, 'PAUSE_LIMIT', 60, raising=False)
-    writing, document = threading.Event(), SemanticSearchManager._body_document
+    written, writing, document = [], threading.Event(), SemanticSearchManager._body_document
 
-    def slow(self, *args, **kwargs):
-        writing.set()
+    def slow(*args, **kwargs):
+        result = document(*args, **kwargs)
         time.sleep(0.01)
-        return document(self, *args, **kwargs)
+        written.append(args[0])
+        writing.set()
+        return result
 
-    monkeypatch.setattr(SemanticSearchManager, '_body_document', slow)
+    monkeypatch.setattr(SemanticSearchManager, '_body_document', staticmethod(slow))
     gateway = await start(tmp_path, warmed)
     try:
         assert await asyncio.to_thread(writing.wait, 20)
+        assert len(written) < FILES // 2  # The warm-up holds the lock now.
         (tmp_path / 'module_0.py').write_text('VALUE = "editedneedle"\n')
         result = await asyncio.wait_for(gateway.execute('fast_search', {'pattern': 'editedneedle'}), 12)
         assert 'module_0.py' in result.content[0].text
