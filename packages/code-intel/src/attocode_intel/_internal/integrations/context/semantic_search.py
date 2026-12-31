@@ -18,6 +18,7 @@ import sqlite3
 import subprocess
 import threading
 import time
+from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
 from itertools import islice
 from pathlib import Path
@@ -366,6 +367,11 @@ def _file_order(results: list[SemanticSearchResult]) -> list[str]:
     return list(dict.fromkeys(result.file_path for result in results))
 
 
+# ponytail: one fixed limit in seconds. The warm-up can hold the index lock, so a call that
+# needs the lock waits for this time at most. Pause outside the lock if that wait matters.
+_WARMUP_PAUSE = 2.0
+
+
 @dataclass(slots=True)
 class SemanticSearchManager:
     """Manages semantic search over a codebase.
@@ -413,6 +419,8 @@ class SemanticSearchManager:
     _body_failed_at: float = field(default=0.0, repr=False)
     _body_thread: threading.Thread | None = field(default=None, repr=False)
     _body_state_lock: threading.Lock = field(default_factory=threading.Lock, repr=False)
+    _call_finished: threading.Event = field(default_factory=threading.Event, repr=False)
+    _pause_until: float = field(default=0.0, repr=False)
     _warmup_stage: str = field(default="idle", repr=False)
     _warmup_started: float = field(default=0.0, repr=False)
     _warmup_finished: float = field(default=0.0, repr=False)
@@ -429,6 +437,7 @@ class SemanticSearchManager:
     def __post_init__(self) -> None:
         if self.index_probe is None and os.environ.get("ATTOCODE_INTEL_INDEX_PROBE") == "1":
             self.index_probe = IndexProbe()
+        self._call_finished.set()
         # Defer provider creation to first use (_ensure_provider) to avoid
         # 5-15s model-load latency on construction.
         self._provider = None
@@ -1586,7 +1595,7 @@ class SemanticSearchManager:
             root_real = os.path.realpath(self.root_dir)
             with measure('body.stat'):
                 for file_info in ctx._files:
-                    if self._closed:
+                    if self._warmup_stopped():
                         return
                     try:
                         # Discovery can include symlinks. Never read or persist
@@ -1630,7 +1639,7 @@ class SemanticSearchManager:
                             execute("DELETE FROM metadata WHERE key=?", (_GO_BODY_FORMAT + path,))
                 with measure('body.files'):
                     for path in sorted(stale):
-                        if self._closed:
+                        if self._warmup_stopped():
                             return
                         count("body.files_started")
                         abs_path, mtime, size = current[path]
@@ -1704,6 +1713,22 @@ class SemanticSearchManager:
         if not (self._kw_index_built and (self._body_index_built or not self._body_index_available)):
             self._schedule_body_index()
 
+    @contextmanager
+    def foreground(self):
+        """Pause the warm-up while a tool call runs. Together they make the call many times slower."""
+        self._pause_until = time.monotonic() + _WARMUP_PAUSE
+        self._call_finished.clear()
+        try:
+            yield
+        finally:
+            self._call_finished.set()
+
+    def _warmup_stopped(self) -> bool:
+        """Let a running tool call go first. Return True when the manager is closed."""
+        if not self._call_finished.is_set() and threading.current_thread() is self._body_thread:
+            self._call_finished.wait(max(0.0, self._pause_until - time.monotonic()))
+        return self._closed
+
     def _warm_candidate_indexes(self) -> None:
         # One fresh profile per attempt; ordinary clients retain no diagnostics.
         if self.index_probe is not None:
@@ -1739,7 +1764,7 @@ class SemanticSearchManager:
 
             # One file discovery serves all three steps. A new context per step
             # discovered the files and built the dependency graph three times.
-            ctx = CodebaseContextManager(root_dir=self.root_dir, max_files=self.max_files, cancelled=lambda: self._closed)
+            ctx = CodebaseContextManager(root_dir=self.root_dir, max_files=self.max_files, cancelled=self._warmup_stopped)
             if self.discovery_snapshot is not None:
                 with measure("keyword.discovery_reuse"):
                     try:
@@ -1784,7 +1809,8 @@ class SemanticSearchManager:
                 self._body_failed_at = time.monotonic()
 
     def wait_for_body_index(self, timeout: float = 30.0) -> bool:
-        """Wait for background warm-up in tests and explicit offline evaluations."""
+        """Wait for the background warm-up. A call that waits here must not pause it."""
+        self._call_finished.set()
         worker = self._body_thread
         if worker is not None:
             worker.join(timeout=timeout)
@@ -2451,7 +2477,7 @@ class SemanticSearchManager:
                     for doc in docs
                 )
                 for batch in _sql_batches(rows):
-                    if self._closed:
+                    if self._warmup_stopped():
                         return
                     execute(
                         "INSERT OR REPLACE INTO kw_docs "
@@ -2523,6 +2549,9 @@ class SemanticSearchManager:
 
                 docs: list[_KeywordDoc] = []
                 for row in doc_rows:
+                    if self._warmup_stopped():
+                        conn.close()
+                        return None
                     if row[1] in exclude:
                         continue
                     docs.append(_KeywordDoc(
@@ -2582,7 +2611,7 @@ class SemanticSearchManager:
         file_meta: dict[str, tuple[bool, bool]] = {}  # rel -> (is_config, is_test)
         with measure('keyword.stat'):
             for f in ctx._files:
-                if self._closed:
+                if self._warmup_stopped():
                     return
                 try:
                     mtime = os.path.getmtime(f.path)
@@ -2612,7 +2641,7 @@ class SemanticSearchManager:
         # Parse only files that need updating
         with measure('keyword.files'):
             for rel in files_to_parse:
-                if self._closed:
+                if self._warmup_stopped():
                     return
                 count("keyword.files_started")
                 entry = current_files.get(rel)
@@ -2787,7 +2816,7 @@ class SemanticSearchManager:
         with measure('keyword.frequencies'):
             df: dict[str, int] = {}
             for doc in docs:
-                if self._closed:
+                if self._warmup_stopped():
                     return
                 for term in doc.term_freqs:
                     df[term] = df.get(term, 0) + 1
