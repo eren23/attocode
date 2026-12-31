@@ -1,0 +1,26 @@
+name: Warm-up probe
+on:
+  push:
+    branches: [diagnostic/warmup-contention-dec31]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [nowarm, 'switch0.0005', 'switch0.0001', gate]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v7
+        with:
+          python-version: '3.12'
+      - run: uv sync --locked --package attocode-code-intel --extra tree-sitter-all
+      - run: |
+          git clone -q --depth 1 --branch 5.1 https://github.com/django/django /tmp/django
+          git -C /tmp/django ls-files | wc -l
+      - run: uv run --no-sync python eval/usage/warmup_probe.py run ${{ matrix.variant }} /tmp/django
