@@ -23,6 +23,9 @@ SSE and the historical CLI commands remain compatibility paths. New installation
 
 ## Daily workflow and result contract
 
+From 0.1.43, the server accepts common wrong argument names, searches without an index, and finds more references.
+0 references do not prove that a symbol is unused. See the [0.1.43 release notes](intelligence-0.1.43.md).
+
 From 0.1.42, the opt-in stdio-to-HTTP client bridge redacts `mcp.client.streamable_http` log payloads while the bridge runs.
 Typed results, protocol errors and cancellation remain unchanged. See the [0.1.42 release notes](intelligence-0.1.42.md).
 
