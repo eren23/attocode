@@ -190,12 +190,6 @@ class OperationGateway:
             context.service._get_semantic_search().warm()
 
     @staticmethod
-    def _pause_warmup(context):
-        """Let the call use the process alone. The first call has no warm-up to pause."""
-        manager = getattr(context.stores.get("service"), "_semantic_search", None)
-        return manager.foreground() if manager else contextlib.nullcontext()
-
-    @staticmethod
     def _refresh_sync(context):
         from attocode_intel.freshness import FreshnessTracker
 
@@ -375,7 +369,7 @@ class OperationGateway:
 
         def execute():
             if not cancellation.requested.is_set():
-                with self._pause_warmup(context):
+                with context.service.background.call():
                     return worker_context.run(self._execute_sync, context, name, args, compact, timings)
 
         def completed(future):
