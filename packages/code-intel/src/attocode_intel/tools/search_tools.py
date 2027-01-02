@@ -403,6 +403,35 @@ def _fallback_search_files(root, project_dir, within_index_scope):
     return sorted(root.rglob("*"))
 
 
+def text_matches(project_dir, name, *, skip="", limit=10):
+    """Return the first line with the word ``name`` for each file: code first, then tests, then other text.
+
+    ponytail: this reads the files. Above the scan limit it returns nothing.
+    """
+    import re
+    from pathlib import Path
+
+    from attocode_intel._internal.integrations.context.language_registry import LANG_EXTENSIONS
+    from attocode_intel.test_ranking import is_test_path
+
+    root = Path(project_dir).resolve()
+    if not _small_enough_to_scan(root):
+        return []
+    word, rows = re.compile(rf"(?<!\w){re.escape(name)}(?!\w)"), []
+    files = {file.relative_to(root).as_posix(): file for file in _fallback_search_files(root, root, True)}
+    files.pop(skip, None)
+    for path in sorted(files, key=lambda path: (files[path].suffix not in LANG_EXTENSIONS, is_test_path(path), path)):
+        try:
+            lines = files[path].read_text(encoding="utf-8").splitlines()
+        except (UnicodeDecodeError, OSError):
+            continue
+        if number := next((number for number, line in enumerate(lines, 1) if word.search(line)), 0):
+            rows.append({"file_path": path, "line": number, "text": lines[number - 1].strip()[:160]})
+        if len(rows) == limit:
+            break
+    return rows
+
+
 @mcp.tool()
 @pin_stamped
 def fast_search(

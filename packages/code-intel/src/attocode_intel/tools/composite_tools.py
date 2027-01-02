@@ -552,6 +552,12 @@ def suggest_tests_data(files: list[str], *, symbol_name: str | None = None,
         ctx = _get_context_mgr()
         graph = ctx.dependency_graph
         for changed in files:
+            if changed.endswith(".go"):  # Tests of the same package need no import.
+                from attocode_intel._shared import _get_ast_service
+                from attocode_intel.symbol_links import go_package_dependents
+                for target in filter(is_test_path, go_package_dependents(_get_ast_service(), changed)):
+                    _add_suggestion(target, 2, f"Uses a name from `{changed}` in the same Go package")
+                    distances[target] = 1
             queue = deque([(changed, 0)])
             seen = {changed}
             while queue:
@@ -583,7 +589,7 @@ def suggest_tests_data(files: list[str], *, symbol_name: str | None = None,
                 "candidates": rank_symbol_tests(_get_ast_service(), suggestions, files, symbol_name,
                                                 task_hint, distances, linked_reference_files,
                                                 relevance_by_file=task_scores),
-                "ranking": "Selected-symbol links, reverse-import distance, then lexical test names; verify candidates",
+                "ranking": "Selected-symbol links, tests named for the file, reverse-import distance, then lexical test names; verify candidates",
                 "absence_proven": False})
 
     # Prefer tests with concrete syntax references to changed definitions.
