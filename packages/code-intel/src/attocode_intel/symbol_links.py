@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import json
+import re
+import sys
 from collections import deque
 from pathlib import Path, PurePosixPath
 
@@ -25,15 +27,13 @@ def _imports_from(ast, source, target, index):
     if index is None:
         return []
     try:
-        from attocode_intel._internal.integrations.context.codebase_context import (
-            resolve_import_targets,
-        )
+        from attocode_intel._internal.integrations.context.codebase_context import import_targets
         file_ast = ast._ast_cache.get(source)
         if file_ast is None:
             ast.ensure_file_parsed(source)
             file_ast = ast._ast_cache.get(source)
         return [imp for imp in (file_ast.imports if file_ast else [])
-                if target in resolve_import_targets(file_ast.language, imp.module, source, index, include_system=imp.include_system)]
+                if target in import_targets(file_ast.language, imp, source, index)]
     except (AttributeError, OSError, ValueError):
         return []
 
@@ -45,6 +45,40 @@ def _is_default_export(ast, definition):
     except (AttributeError, KeyError, OSError):
         return False
     return default_export(definition.file_path, content, language) == definition.qualified_name
+
+
+def _python_module_name(imp, target):
+    """Return the local name of the module ``target`` if the Python import ``imp`` binds the module itself."""
+    path = PurePosixPath(target)
+    stem = path.parent.name if path.name == "__init__.py" else path.stem
+    if imp.is_from and stem not in imp.names:
+        return ""
+    return imp.alias or (stem if imp.is_from else imp.module)
+
+
+def _go_name_uses(symbols):
+    """Return a pattern for uses of ``symbols`` inside their Go package, or None."""
+    plain = [s.name for s in symbols if s.qualified_name == s.name and s.name not in {"init", "main", "_"}]
+    # The receiver of an exported method such as Close can have a type from another package.
+    methods = [s.name for s in symbols if s.qualified_name != s.name and not s.name[:1].isupper()]
+    parts = [rf"(?<![\w.]){re.escape(name)}\b" for name in plain] + [rf"\.{re.escape(name)}\b" for name in methods]
+    return re.compile("|".join(parts)) if parts else None
+
+
+def go_package_dependents(ast, path):
+    """Files of the Go package of ``path`` that use one of its names. Go needs no import for them."""
+    uses, folder, found = _go_name_uses(ast.get_file_symbols(path)), PurePosixPath(path).parent, set()
+    siblings = [file for file in ast._context_mgr._files if uses and file.relative_path != path
+                and file.relative_path.endswith(".go") and PurePosixPath(file.relative_path).parent == folder]
+    for file in siblings:
+        try:
+            text = Path(file.path).read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        # Comments and the names of method declarations are no uses.
+        if uses.search(re.sub(r"//[^\n]*|(?<=\)) \w+(?=\()", "", text)):
+            found.add(file.relative_path)
+    return found
 
 
 def linked_names_by_file(ast, definition):
@@ -82,6 +116,8 @@ def linked_names_by_file(ast, definition):
                     if module.endswith('.' + parent + '.' + exported_name):
                         names.setdefault(source, set()).add(imp.alias or exported_name)
                         continue
+                if source_ast and source_ast.language == "python" and not parent and (module := _python_module_name(imp, target)):
+                    names.setdefault(source, set()).add(f"{module}.{exported_name}")
                 imported = imp.names[-1] if imp.names else ("*" if imp.is_reexport else "")
                 if imported not in {exported_name, "*"}:
                     continue
@@ -243,3 +279,22 @@ def classify_symbol_references(ast, definition):
         return row["file_path"], row["line"], row["ref_kind"], row["source"], row["symbol"]
 
     return sorted(linked, key=order), sorted(unresolved, key=order)
+
+
+def unresolved_importers(ast, paths, limit=20):
+    """Files with an import that has the name of one of ``paths`` and no known target."""
+    try:
+        unresolved = dict(ast._context_mgr.dependency_graph.unresolved)
+    except (AttributeError, TypeError, ValueError):
+        return []
+    wanted = {path.parent.name if path.stem in {"__init__", "index", "mod"} else path.stem
+              for path in map(PurePosixPath, paths)}
+    found = set()
+    for source, modules in unresolved.items():
+        for module in modules:
+            if source.endswith(".py") and module.split(".")[0] in sys.stdlib_module_names:
+                continue
+            last = re.split(r"[/\\]|::", module)[-1]
+            if source not in paths and wanted & {last, PurePosixPath(last).stem, last.rsplit(".", 1)[-1]}:
+                found.add(source)
+    return sorted(found)[:limit]

@@ -12,10 +12,11 @@ from __future__ import annotations
 
 import os
 import posixpath
+import sys
 import time
 from dataclasses import dataclass, field
 from functools import partial
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING, Any
 
 from attocode_intel._internal.integrations.utilities.ignore import DEFAULT_IGNORES
@@ -375,6 +376,25 @@ def python_module_index(paths) -> dict[str, str]:
     return file_index
 
 
+def _python_file(candidate: str, file_index: dict[str, str]) -> str | None:
+    for suffix in (".py", "/__init__.py"):
+        normalized = (candidate + suffix).replace(os.sep, "/")
+        if normalized in file_index:
+            return file_index[normalized]
+    return None
+
+
+def _python_script_folders(source_file: str, file_index: dict[str, str]):
+    """Folders from ``source_file`` upward that can be on the import path when a script or a test runs.
+
+    Code imports the modules of a real package through the package name, so such a folder does not count.
+    A folder with a name such as ``diagram-converter`` cannot be a package, also with an ``__init__.py``.
+    """
+    for folder in PurePosixPath(source_file.replace(os.sep, "/")).parents[:-1]:
+        if not folder.name.isidentifier() or f"{folder}/__init__.py" not in file_index:
+            yield str(folder)
+
+
 def _resolve_python_import(module: str, source_file: str, file_index: dict[str, str]) -> str | None:
     """Resolve a Python import module name to a relative file path.
 
@@ -401,14 +421,12 @@ def _resolve_python_import(module: str, source_file: str, file_index: dict[str, 
     else:
         candidate = "/".join(parts)
 
-    # Try candidate.py, candidate/__init__.py
-    for suffix in (".py", "/__init__.py"):
-        key = candidate + suffix
-        normalized = key.replace(os.sep, "/")
-        if normalized in file_index:
-            return file_index[normalized]
-
-    return None
+    found = _python_file(candidate, file_index)
+    if found or module.startswith(".") or parts[0] in sys.stdlib_module_names:
+        return found
+    nearby = (_python_file(f"{folder}/{candidate}", file_index)
+              for folder in _python_script_folders(source_file, file_index))
+    return next(filter(None, nearby), None)
 
 
 def _resolve_js_import(module: str, source_file: str, file_index: dict[str, str]) -> str | None:
@@ -515,7 +533,13 @@ def _resolve_go_import(module: str, source_file: str, file_index: dict[str, str]
     return candidates[0] if len(candidates) == 1 else None
 
 
-def resolve_import_targets(language, module, source_file, file_index, *, include_system=False):
+def import_targets(language, imp, source_file, file_index):
+    """All local files that the parsed import ``imp`` of ``source_file`` needs."""
+    return resolve_import_targets(language, imp.module, source_file, file_index, include_system=imp.include_system,
+                                  names=imp.names if imp.is_from else ())
+
+
+def resolve_import_targets(language, module, source_file, file_index, *, include_system=False, names=()):
     """All local files supported by an import, never an arbitrary first match."""
     if language in {"c", "cpp"} and hasattr(file_index, "c_candidates"):
         return file_index.c_candidates(module, source_file, system=include_system)
@@ -528,8 +552,11 @@ def resolve_import_targets(language, module, source_file, file_index, *, include
     if language in {"ocaml", "perl", "crystal"}:
         return _optional_import_targets(language, module, source_file, file_index)
     resolver = IMPORT_RESOLVERS.get(language)
-    target = resolver(module, source_file, file_index) if resolver else None
-    return [target] if target else []
+    modules = [module]
+    if language == "python":  # ``from package import module`` also needs the file of the module.
+        modules += [module + ("" if module.endswith(".") else ".") + name for name in names if name != "*"]
+    targets = (resolver(item, source_file, file_index) for item in modules) if resolver else ()
+    return list(dict.fromkeys(filter(None, targets)))
 
 
 def _resolve_java_import(module: str, source_file: str, file_index: dict[str, str]) -> str | None:
@@ -813,7 +840,7 @@ def build_dependency_graph(
         for imp in ast.imports:
             if check_cancelled is not None:
                 check_cancelled()
-            targets = resolve_import_targets(f.language, imp.module, f.relative_path, file_index, include_system=imp.include_system)
+            targets = import_targets(f.language, imp, f.relative_path, file_index)
             for target in targets:
                 if target != f.relative_path:
                     graph.add_edge(f.relative_path, target)
@@ -1545,7 +1572,7 @@ class CodebaseContextManager:
                 # Add new edges
                 self._dep_graph.unresolved.pop(rel_path, None)
                 for imp in new_ast.imports:
-                    targets = resolve_import_targets(new_ast.language, imp.module, rel_path, file_index, include_system=imp.include_system)
+                    targets = import_targets(new_ast.language, imp, rel_path, file_index)
                     for target in targets:
                         if target != rel_path:
                             self._dep_graph.add_edge(rel_path, target)
