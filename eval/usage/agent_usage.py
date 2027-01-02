@@ -53,6 +53,8 @@ def rows(path: Path, *markers: bytes, head: int | None = None):
 
 
 def milliseconds(start: str, end: str) -> int:
+    if not start or not end:  # Some rows have no time. They must not hide the rest of the log.
+        return 0
     return int((datetime.fromisoformat(end) - datetime.fromisoformat(start)).total_seconds() * 1000)
 
 
@@ -140,7 +142,8 @@ def read_antigravity(path: Path):
                 # These logs have no working folder. Use the first path that is not a tool description.
                 session["cwd"] = next((item for item in re.findall(r"/(?:Users|home)/[\w./-]+", text)
                                        if "/.gemini/" not in item), "")
-            kind = ("call" if SERVER in text else
+            # Agents also read the tool descriptions as files. That is no call.
+            kind = ("call" if SERVER in text and "mcp" in str(call.get("name")) else
                     "search" if re.search("search|grep|find", str(call.get("name"))) else "command")
             waiting = waiting if index else []
             if kind == "call":
@@ -264,7 +267,9 @@ def check() -> None:
         *[codex("CommandExecution", f"s{n}", parsed_cmd=[{"type": "search"}]) for n in range(5)]],
         "claude": [claude("assistant", type="tool_use", id="1", name="mcp__attocode-code-intel__inspect_symbol", input={}),
                    claude("user", type="tool_result", tool_use_id="1", is_error=True, content="Multiple workspace roots"),
-                   claude("assistant", type="tool_use", id="2", name="Bash", input={"command": "cd a && grep -n x y"})]}
+                   claude("assistant", type="tool_use", id="2", name="Bash", input={"command": "cd a && grep -n x y"}),
+                   # A result without a time must not hide the session.
+                   {**claude("user", type="tool_result", tool_use_id="2", content="x"), "timestamp": None}]}
     with TemporaryDirectory() as folder:
         sessions = []
         for agent, content in logs.items():
@@ -292,7 +297,7 @@ def main() -> None:
         print("This Python cannot read .zst logs. Use Python 3.14 for all Codex sessions.", file=sys.stderr)
     with ProcessPoolExecutor(4) as pool:
         sessions = [(agent, session) for agent, session in pool.map(read, files, chunksize=4) if session]
-    print(f"Logs since {options.since}: {len(sessions)} files\n")
+    print(f"Logs since {options.since}: {len(sessions)} files, {len(files) - len(sessions)} not readable\n")
     print(report(summarize(sessions, options.since, set(options.exclude.split(",")))))
 
 

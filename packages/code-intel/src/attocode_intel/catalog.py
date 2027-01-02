@@ -7,12 +7,15 @@ from copy import deepcopy
 from mcp.types import Tool, ToolAnnotations
 
 INSTRUCTIONS = (
+    "These tools are optional. Text search and file reads are enough for most code questions. "
+    "Use inspect_symbol to find the callers of a name that has many text matches, impact_analysis to find the files "
+    "that depend on a change, also indirectly, and suggest_tests to find its tests. Without a shell, use fast_search "
+    "for text, search_symbols for names, and bootstrap with a task_hint for unfamiliar behavior. "
+    "An empty answer is not proof, so check it with a text search. "
+    "In a Git worktree, pass workspace=<worktree folder>. Without it, the answer can describe a different checkout. "
     "If these tools are deferred (for example in Claude Code), load them with ToolSearch, for example "
-    "'attocode-code-intel inspect_symbol'. For a known symbol, call inspect_symbol. For unfamiliar behavior, "
-    "call bootstrap with a task_hint. Use search_symbols to find names, and impact_analysis and suggest_tests "
-    "to plan and check a change. In a prompt for another agent, name these tools. "
-    "Grep stays useful for literal text. Cite each excerpt range separately. "
-    "An incomplete index does not prove that a dependency is absent. {watch} Keep uncommitted code local."
+    "'attocode-code-intel inspect_symbol'. "
+    "Cite each excerpt range separately. {watch} Keep uncommitted code local."
 )
 # ponytail: two variants of one sentence; the server knows whether it watches files.
 WATCHING = "The server watches the project, so it indexes your edits without a call."

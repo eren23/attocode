@@ -872,13 +872,32 @@ class CodeIntelService:
             **({"possible_dependents": possible} if possible else {}),
         }
 
+    def _references_by_name(self, symbol_name: str) -> tuple[list, dict]:
+        """Return the references to ``symbol_name``, and a note if only its short name has any.
+
+        A call such as ``gateway.catalog()`` does not say the class, so a full name can find nothing.
+        """
+        svc = self._get_ast_service()
+        references, short = svc.get_callers(symbol_name), symbol_name.rsplit(".", 1)[-1]
+        if references or short == symbol_name:
+            return references, {}
+        references = svc.get_callers(short)
+        if not references:
+            return [], {}
+        return references, {"matched_name": short, "reference_caveat": (
+            f"No reference has the full name. These have the name `{short}`, and some can mean another symbol.")}
+
+    def _callers_by_name(self, symbol: str) -> tuple[set, dict]:
+        references, note = self._references_by_name(symbol)
+        return {ref.caller_qualified_name or ref.file_path for ref in references if ref.ref_kind != "import"}, note
+
     def cross_references_data(self, symbol_name: str) -> dict:
         """Return structured cross-reference data."""
         svc = self._get_ast_service()
         definitions = svc.find_symbol(symbol_name)
         for definition in definitions:
             svc.ensure_references_indexed(definition.file_path)
-        references = svc.get_callers(symbol_name)
+        references, note = self._references_by_name(symbol_name)
         return {
             "symbol": symbol_name,
             "definitions": [
@@ -898,6 +917,7 @@ class CodeIntelService:
             ],
             "total_references": len(references),
             "ambiguous": len({(d.file_path, d.qualified_name) for d in definitions}) > 1,
+            **note,
         }
 
     def call_graph_data(
@@ -936,6 +956,9 @@ class CodeIntelService:
                 edges.update(svc.get_callers_of(caller_name, depth=depth))
             else:
                 edges.update(svc.get_callees_of(caller_name, depth=depth))
+        note: dict = {}
+        if direction == "callers" and not edges:
+            edges, note = self._callers_by_name(symbol)
 
         return {
             "symbol": symbol,
@@ -952,6 +975,7 @@ class CodeIntelService:
             ],
             "edges": sorted(edges),
             "total_edges": len(edges),
+            **note,
         }
 
     def call_graph(
@@ -984,7 +1008,7 @@ class CodeIntelService:
             lines.append("\n  Definitions: (none found — symbol may be external or unindexed)")
 
         edges = data["edges"]
-        lines.append(f"\n  {symbol} {verb} ({len(edges)}):")
+        lines.append(f"\n  {data.get('matched_name', symbol)} {verb} ({len(edges)}):")
         if edges:
             for edge in edges[:200]:
                 lines.append(f"    {edge}")
@@ -2244,8 +2268,8 @@ class CodeIntelService:
         for loc in svc.find_symbol(symbol_name):
             svc.ensure_references_indexed(loc.file_path)
         definitions = svc.find_symbol(symbol_name)
-        references = svc.get_callers(symbol_name)
-        lines = [f"Cross-references for '{symbol_name}':"]
+        references, note = self._references_by_name(symbol_name)
+        lines = [f"Cross-references for '{symbol_name}':", *([note["reference_caveat"]] if note else [])]
         lines.append(f"\n  Definitions ({len(definitions)}):")
         if definitions:
             for loc in definitions:

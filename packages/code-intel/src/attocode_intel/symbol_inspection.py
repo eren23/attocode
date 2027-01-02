@@ -1,7 +1,10 @@
 """Small evidence bundles composed from one refreshed workspace."""
 from __future__ import annotations
 
+import re
 from pathlib import Path
+
+from attocode_intel.test_ranking import is_test_path
 
 
 def select_definitions(service, symbol_name, file_path=None, line=None):
@@ -38,9 +41,50 @@ def location(definition):
             ("name", "qualified_name", "kind", "file_path", "start_line", "end_line")}
 
 
+def _text_matches(service, symbol_name, skip=""):
+    from attocode_intel.tools.search_tools import text_matches
+
+    return text_matches(service.project_dir, re.split(r"[^\w$-]+", symbol_name)[-1] or symbol_name, skip=skip)
+
+
+def _outside_index(service, file_path):
+    if file_path is None or not Path(service.project_dir, file_path).is_file():
+        return False
+    known = {file.relative_path for file in service._get_ast_service()._context_mgr._files}
+    return Path(file_path).as_posix() not in known
+
+
+def _missing_symbol(service, symbol_name, file_path):
+    """Say what is known about a name without a definition at the requested place."""
+    elsewhere = select_definitions(service, symbol_name) if file_path is not None else []
+    if elsewhere:
+        return {"defined_in": [location(d) for d in elsewhere[:5]],
+                "note": "The name has no definition at this file and line. defined_in has its definitions."}
+    result = {}
+    if _outside_index(service, file_path):
+        result["note"] = "This file is not in the index, for example because Git ignores it. Read the file. "
+    if matches := _text_matches(service, symbol_name):
+        result["text_matches"] = matches
+        result["note"] = result.get("note", "") + "text_matches has lines with this name. They are text only, not checked."
+    return result
+
+
+def _no_reference(service, symbol_name, data):
+    """Explain an answer with no linked reference, and add what a text search finds."""
+    caveat = "No linked reference was found. This does not prove that the symbol is unused. "
+    if data.get("total_reference_candidates"):
+        return {"reference_caveat": caveat + "reference_candidates have the same name. Check them, or do a text search."}
+    definitions = data["definitions"]
+    matches = _text_matches(service, symbol_name, definitions[0]["file_path"] if definitions else "")
+    if not matches:
+        return {"reference_caveat": caveat + "Do a text search for the name."}
+    return {"text_matches": matches, "reference_caveat": caveat + "text_matches is a text search for the name, not checked."}
+
+
 def scoped_references(service, symbol_name, file_path=None, line=None):
     data = service.cross_references_data(symbol_name)
     if file_path is not None or line is not None:
+        data.pop("matched_name", None)
         definitions = select_definitions(service, symbol_name, file_path, line)
         data["definitions"] = [location(d) for d in definitions]
         data["selection_unique"] = len(definitions) == 1
@@ -60,8 +104,9 @@ def scoped_references(service, symbol_name, file_path=None, line=None):
                 "References are linked by same-file identity, explicit import bindings, or a language server. "
                 "Same-name syntax matches without that evidence remain reference_candidates."
             )
+    # A reader can get only the first rows, so production code comes before tests.
     data["references"] = sorted(data["references"], key=lambda r: (
-        r["file_path"], r["line"], r["ref_kind"], r["source"], r.get("symbol", "")))
+        is_test_path(r["file_path"]), r["file_path"], r["line"], r["ref_kind"], r["source"], r.get("symbol", "")))
     seen = set()
     unique = []
     for ref in data["references"]:
@@ -71,8 +116,7 @@ def scoped_references(service, symbol_name, file_path=None, line=None):
             unique.append(ref)
     data["references"] = unique
     if not unique:
-        data["reference_caveat"] = ("No linked reference was found. This does not prove that the symbol is unused. "
-                                    "Do a text search for the name.")
+        data.update(_no_reference(service, symbol_name, data))
     return data
 
 
@@ -104,6 +148,7 @@ def inspect_symbol_data(service, symbol_name, file_path=None, line=None, source_
                 **parse_state,
                 "definitions": [location(d) for d in definitions[:10]],
                 "total_definitions": len(definitions), "ambiguous": len(definitions) > 1,
+                **({} if definitions else _missing_symbol(service, symbol_name, file_path)),
                 "follow_up": {"tool": "inspect_symbol", "select": "file_path and start_line as line"}}
     definition = definitions[0]
     path = definition.file_path
@@ -151,6 +196,7 @@ def inspect_symbol_data(service, symbol_name, file_path=None, line=None, source_
         "references": references["references"][:8], "total_references": references["total_references"],
         "reference_candidates": references.get("reference_candidates", [])[:5],
         "total_reference_candidates": references.get("total_reference_candidates", 0),
+        **({"text_matches": references["text_matches"]} if "text_matches" in references else {}),
         "ambiguous": references["ambiguous"],
         "reference_caveat": references.get("reference_caveat", "Syntax references are candidates; verify source."),
         "imports": relationships[:5], "total_imports": len(relationships),

@@ -50,6 +50,20 @@ def scoped_store(name, factory):
     return context.stores[name]
 
 
+def checkout_note(folder: str) -> str:
+    """Name the checkout that an answer describes, if the repository has other worktrees."""
+    git = Path(folder) / ".git"
+    try:
+        worktrees = git / "worktrees"
+        if git.is_file():  # ``gitdir: <repository>/.git/worktrees/<name>``. A submodule has another folder.
+            worktrees = Path(folder, git.read_text().split(":", 1)[1].strip()).parent
+        if worktrees.name != "worktrees" or not any(worktrees.iterdir()):
+            return ""
+    except (OSError, IndexError):
+        return ""
+    return f"This answer describes {folder}. For another worktree of this repository, pass workspace=<its folder>."
+
+
 def resolve_workspace(workspace: str = "", default: str = "") -> str:
     """Explicit roots win; discovery recognizes .git files in worktrees.
 

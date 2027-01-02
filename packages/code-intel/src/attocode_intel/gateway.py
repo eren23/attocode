@@ -33,10 +33,21 @@ from attocode_intel.catalog import (
 from attocode_intel.output import bounded_compact, bounded_search, bounded_text, response_tokens
 from attocode_intel.project_dir import cache_folder
 from attocode_intel.query_ranking import hit_evidence, next_search_top_k
-from attocode_intel.request_context import RequestContext, bind_request, resolve_workspace
+from attocode_intel.request_context import (
+    RequestContext,
+    bind_request,
+    checkout_note,
+    resolve_workspace,
+)
 from attocode_intel.search_evidence import hydrate_selected_sources, search_snippet
 
 _operation_cancellation = ContextVar("intel_operation_cancellation", default=None)
+
+
+def _lost_every_row(payload, result):
+    """Say if a token limit removed all rows of an answer that is a list of files."""
+    rows = {key for key in ("candidates", "impacted_files") if isinstance(payload, dict) and payload.get(key)}
+    return bool(rows) and not rows & {key for key, value in json.loads(result.content[0].text)["data"].items() if value}
 
 
 class _OperationCancellation:
@@ -406,7 +417,10 @@ class OperationGateway:
     @staticmethod
     def _compact(name, metadata, payload, budget):
         try:
-            return bounded_compact(metadata, payload, budget)
+            result = bounded_compact(metadata, payload, budget)
+            if budget < 2000 and _lost_every_row(payload, result):
+                raise ValueError("max_tokens is too small for one row; increase it")
+            return result
         except ValueError:
             if is_write(name):
                 return bounded_compact({**metadata, "truncated": True},
@@ -782,6 +796,7 @@ def create_mcp_server(gateway: OperationGateway, *, on_tool_start=None) -> Serve
     async def call_tool(name: str, arguments: dict):
         if on_tool_start is not None:
             on_tool_start(server.request_context.request_id)
+        chosen = bool(gateway.resolver or arguments.get("workspace"))
         # Advertised roots are advisory, never a substitute for remote authorization.
         if not gateway.resolver and not gateway.project and not arguments.get("workspace"):
             session = server.request_context.session
@@ -805,9 +820,12 @@ def create_mcp_server(gateway: OperationGateway, *, on_tool_start=None) -> Serve
             elif len(paths) > 1:
                 raise ValueError(f"Multiple workspace roots; supply workspace explicitly: {paths}")
         try:
-            return await gateway.execute_mcp(name, arguments)
+            result = await gateway.execute_mcp(name, arguments)
         except ValidationError as error:
             raise ValueError(f"Input validation error: {error.message}") from error
+        if not chosen and (note := checkout_note(resolve_workspace(arguments.get("workspace", ""), gateway.project))):
+            result.content.append(types.TextContent(type="text", text=note))
+        return result
 
     @server.list_resources()
     async def list_resources():

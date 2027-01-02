@@ -154,9 +154,11 @@ def rank_symbol_tests(ast, suggestions, files, symbol_name, task_hint, distances
                          "_excluded_hits": len(excluded_hits)}
     def order(row):
         evidence = row["evidence"]
-        # Selected-symbol references are strongest, followed by an actual reverse
-        # import path. Lexical matches remain useful candidates after graph evidence.
+        # Selected-symbol references are strongest, followed by the test named for the file and an
+        # actual reverse import path. Go tests of the same package have no import path.
+        # Lexical matches remain useful candidates after graph evidence.
         return (not evidence["selected_symbol_reference"],
+                row["priority"] != 1,
                 evidence["import_distance"] is None,
                 row["_excluded_hits"] > 0,
                 -relevance_by_file.get(row["file_path"], 0.0),

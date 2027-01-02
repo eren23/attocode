@@ -12,6 +12,7 @@ from attocode_intel._internal.integrations.context.syntax_evidence import (
     default_export,
     reference_candidates,
 )
+from attocode_intel.test_ranking import is_test_path
 
 
 def _file_index(ast):
@@ -276,7 +277,7 @@ def classify_symbol_references(ast, definition):
     linked = [row for row in by_site.values() if row["resolution"] != "same_name_candidate"]
     unresolved = [row for row in by_site.values() if row["resolution"] == "same_name_candidate"]
     def order(row):
-        return row["file_path"], row["line"], row["ref_kind"], row["source"], row["symbol"]
+        return is_test_path(row["file_path"]), row["file_path"], row["line"], row["ref_kind"], row["source"], row["symbol"]
 
     return sorted(linked, key=order), sorted(unresolved, key=order)
 
