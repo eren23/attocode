@@ -43,6 +43,9 @@ To use the latest source, install from a clone of this repository: `uv tool inst
 
 ## What your agent gets
 
+Version 0.1.45 finds dependents that were missing in Python scripts and Go packages, and explains answers without rows.
+See the [0.1.45 release notes](https://github.com/eren23/attocode/blob/main/docs/intelligence-0.1.45.md) for details and limits.
+
 Version 0.1.44 pauses the background index jobs while a tool call runs, so calls right after a start are faster.
 See the [0.1.44 release notes](https://github.com/eren23/attocode/blob/main/docs/intelligence-0.1.44.md) for measurements and limits.
 

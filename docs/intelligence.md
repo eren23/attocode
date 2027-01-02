@@ -23,6 +23,9 @@ SSE and the historical CLI commands remain compatibility paths. New installation
 
 ## Daily workflow and result contract
 
+From 0.1.45, an answer without rows says what is known, for example text matches that are not checked.
+See the [0.1.45 release notes](intelligence-0.1.45.md).
+
 From 0.1.44, the background index jobs pause while a tool call runs. See the [0.1.44 release notes](intelligence-0.1.44.md).
 
 From 0.1.43, the server accepts common wrong argument names, searches without an index, and finds more references.
