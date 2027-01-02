@@ -1,0 +1,89 @@
+{
+  "schema_version": 1,
+  "profile": "unit",
+  "paths": [
+    "packages/code-intel/tests/test_missing_dependents.py"
+  ],
+  "cases": [
+    "test_missing_dependents::test_python_module_of_a_script_folder[same-folder]",
+    "test_missing_dependents::test_python_module_of_a_script_folder[parent-folder]",
+    "test_missing_dependents::test_python_module_imported_from_its_package[absolute]",
+    "test_missing_dependents::test_python_module_imported_from_its_package[relative]",
+    "test_missing_dependents::test_python_module_imported_from_its_package[alias]",
+    "test_missing_dependents::test_python_reference_through_a_module[module]",
+    "test_missing_dependents::test_python_reference_through_a_module[alias]",
+    "test_missing_dependents::test_go_file_of_the_same_package[function]",
+    "test_missing_dependents::test_go_file_of_the_same_package[type]",
+    "test_missing_dependents::test_go_file_of_the_same_package[unexported-method]",
+    "test_missing_dependents::test_unresolved_import_with_the_same_name_is_reported",
+    "test_missing_dependents::test_names_that_are_no_dependents"
+  ],
+  "failures": {
+    "test_missing_dependents::test_python_module_of_a_script_folder[same-folder]": {
+      "message": "REGRESSION: a real dependent is missing",
+      "properties": {
+        "dependent_found": "false"
+      }
+    },
+    "test_missing_dependents::test_python_module_of_a_script_folder[parent-folder]": {
+      "message": "REGRESSION: a real dependent is missing",
+      "properties": {
+        "dependent_found": "false"
+      }
+    },
+    "test_missing_dependents::test_python_module_imported_from_its_package[absolute]": {
+      "message": "REGRESSION: a real dependent is missing",
+      "properties": {
+        "dependent_found": "false"
+      }
+    },
+    "test_missing_dependents::test_python_module_imported_from_its_package[relative]": {
+      "message": "REGRESSION: a real dependent is missing",
+      "properties": {
+        "dependent_found": "false"
+      }
+    },
+    "test_missing_dependents::test_python_module_imported_from_its_package[alias]": {
+      "message": "REGRESSION: a real dependent is missing",
+      "properties": {
+        "dependent_found": "false"
+      }
+    },
+    "test_missing_dependents::test_python_reference_through_a_module[module]": {
+      "message": "REGRESSION: a real dependent is missing",
+      "properties": {
+        "reference_found": "false"
+      }
+    },
+    "test_missing_dependents::test_python_reference_through_a_module[alias]": {
+      "message": "REGRESSION: a real dependent is missing",
+      "properties": {
+        "reference_found": "false"
+      }
+    },
+    "test_missing_dependents::test_go_file_of_the_same_package[function]": {
+      "message": "REGRESSION: a real dependent is missing",
+      "properties": {
+        "dependent_found": "false"
+      }
+    },
+    "test_missing_dependents::test_go_file_of_the_same_package[type]": {
+      "message": "REGRESSION: a real dependent is missing",
+      "properties": {
+        "dependent_found": "false"
+      }
+    },
+    "test_missing_dependents::test_go_file_of_the_same_package[unexported-method]": {
+      "message": "REGRESSION: a real dependent is missing",
+      "properties": {
+        "dependent_found": "false"
+      }
+    },
+    "test_missing_dependents::test_unresolved_import_with_the_same_name_is_reported": {
+      "message": "REGRESSION: a real dependent is missing",
+      "properties": {
+        "possible_found": "false"
+      }
+    }
+  }
+}
