@@ -838,6 +838,8 @@ class CodeIntelService:
 
     def impact_analysis_data(self, changed_files: list[str]) -> dict:
         """Return structured impact analysis with BFS depth layers."""
+        from attocode_intel.symbol_links import go_package_dependents, unresolved_importers
+
         svc = self._get_ast_service()
         # BFS with depth tracking
         visited: set[str] = set(changed_files)
@@ -848,16 +850,17 @@ class CodeIntelService:
             current_depth += 1
             next_frontier: set[str] = set()
             for f in frontier:
-                for dep in svc.get_dependents(f):
-                    if dep not in visited:
-                        visited.add(dep)
-                        next_frontier.add(dep)
+                # ponytail: only for the changed files, the next hops in the package are not followed.
+                in_package = go_package_dependents(svc, f) if current_depth == 1 and f.endswith(".go") else set()
+                next_frontier |= (svc.get_dependents(f) | in_package) - visited
+            visited |= next_frontier
             if next_frontier:
                 layers.append({"depth": current_depth, "files": sorted(next_frontier)})
             frontier = next_frontier
 
         # Nearest dependents first, so budget trimming drops the farthest files.
         impacted = [f for layer in layers for f in layer["files"]]
+        possible = [] if impacted else unresolved_importers(svc, changed_files)
         return {
             "changed_files": changed_files,
             "impacted_files": impacted,
@@ -865,6 +868,8 @@ class CodeIntelService:
             "interpretation": "potential_graph_reachability",
             "absence_proven": False,
             "layers": layers,
+            # An import has the name of a changed file, but the file that it loads is not known.
+            **({"possible_dependents": possible} if possible else {}),
         }
 
     def cross_references_data(self, symbol_name: str) -> dict:
@@ -2220,9 +2225,13 @@ class CodeIntelService:
         return "\n".join(lines)
 
     def impact_analysis(self, changed_files: list[str]) -> str:
-        impacted = self.impact_analysis_data(changed_files)["impacted_files"]
+        data = self.impact_analysis_data(changed_files)
+        impacted = data["impacted_files"]
         if not impacted:
-            return f"No indexed relationships found for {', '.join(changed_files)}. Missing relationships do not prove absence of impact."
+            text = f"No indexed relationships found for {', '.join(changed_files)}. Missing relationships do not prove absence of impact."
+            if possible := data.get("possible_dependents"):
+                text += "\nThese files import a module with the same name. Check them: " + ", ".join(possible)
+            return text
         lines = [f"Impact analysis for {', '.join(changed_files)}:"]
         lines.append(f"\n  {len(impacted)} potentially related files (static graph reachability):")
         for f in impacted:
