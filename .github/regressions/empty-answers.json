@@ -1,0 +1,96 @@
+{
+  "schema_version": 1,
+  "profile": "unit",
+  "paths": [
+    "packages/code-intel/tests/test_empty_answers.py"
+  ],
+  "cases": [
+    "test_empty_answers::test_callers_of_a_full_method_name",
+    "test_empty_answers::test_call_graph_of_a_full_method_name",
+    "test_empty_answers::test_unknown_symbol_shows_text_matches",
+    "test_empty_answers::test_wrong_file_shows_the_real_definition",
+    "test_empty_answers::test_file_outside_the_index_is_named",
+    "test_empty_answers::test_symbol_without_references_shows_text_matches",
+    "test_empty_answers::test_production_callers_come_before_tests",
+    "test_empty_answers::test_go_test_named_after_its_file_is_first",
+    "test_empty_answers::test_go_test_of_the_same_package_is_suggested",
+    "test_empty_answers::test_low_token_limit_keeps_a_test",
+    "test_empty_answers::test_answer_names_its_checkout[main-checkout]",
+    "test_empty_answers::test_answer_names_its_checkout[linked-worktree]",
+    "test_empty_answers::test_full_answers_stay_short"
+  ],
+  "failures": {
+    "test_empty_answers::test_callers_of_a_full_method_name": {
+      "message": "REGRESSION: an empty answer hides what the server can find",
+      "properties": {
+        "found": "false"
+      }
+    },
+    "test_empty_answers::test_call_graph_of_a_full_method_name": {
+      "message": "REGRESSION: an empty answer hides what the server can find",
+      "properties": {
+        "found": "false"
+      }
+    },
+    "test_empty_answers::test_unknown_symbol_shows_text_matches": {
+      "message": "REGRESSION: an empty answer hides what the server can find",
+      "properties": {
+        "found": "false"
+      }
+    },
+    "test_empty_answers::test_wrong_file_shows_the_real_definition": {
+      "message": "REGRESSION: an empty answer hides what the server can find",
+      "properties": {
+        "found": "false"
+      }
+    },
+    "test_empty_answers::test_file_outside_the_index_is_named": {
+      "message": "REGRESSION: an empty answer hides what the server can find",
+      "properties": {
+        "explained": "false"
+      }
+    },
+    "test_empty_answers::test_symbol_without_references_shows_text_matches": {
+      "message": "REGRESSION: an empty answer hides what the server can find",
+      "properties": {
+        "found": "false"
+      }
+    },
+    "test_empty_answers::test_production_callers_come_before_tests": {
+      "message": "REGRESSION: a short answer leaves out the rows that matter",
+      "properties": {
+        "shown": "false"
+      }
+    },
+    "test_empty_answers::test_go_test_named_after_its_file_is_first": {
+      "message": "REGRESSION: a short answer leaves out the rows that matter",
+      "properties": {
+        "first": "other/route_test.go"
+      }
+    },
+    "test_empty_answers::test_go_test_of_the_same_package_is_suggested": {
+      "message": "REGRESSION: an empty answer hides what the server can find",
+      "properties": {
+        "found": "false"
+      }
+    },
+    "test_empty_answers::test_low_token_limit_keeps_a_test": {
+      "message": "REGRESSION: a short answer leaves out the rows that matter",
+      "properties": {
+        "kept": "false"
+      }
+    },
+    "test_empty_answers::test_answer_names_its_checkout[main-checkout]": {
+      "message": "REGRESSION: the answer does not say which checkout it describes",
+      "properties": {
+        "named": "false"
+      }
+    },
+    "test_empty_answers::test_answer_names_its_checkout[linked-worktree]": {
+      "message": "REGRESSION: the answer does not say which checkout it describes",
+      "properties": {
+        "named": "false"
+      }
+    }
+  }
+}
