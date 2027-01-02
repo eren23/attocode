@@ -104,11 +104,14 @@ async def test_go_test_of_the_same_package_is_suggested(tmp_path, record_propert
 
 async def test_low_token_limit_keeps_a_test(tmp_path, record_property):
     write(tmp_path, {'helper.py': 'def helper(): return 1\n', **{
-        f'tests/test_case_with_a_long_name_{n:02}.py': 'from helper import helper\n\n\ndef test_it(): assert helper()\n' for n in range(40)}})
-    result = await call('suggest_tests', {'files': ['helper.py'], 'max_tokens': 300}, tmp_path)
-    rows = json.loads(result.content[0].text)['data']['candidates']
-    record_property('kept', str(bool(rows)).lower())
-    assert rows, CUT
+        f'tests/test_case_with_a_long_name_{n:02}.py': 'from helper import helper\n\n\ndef test_it(): assert helper()\n' for n in range(3)}})
+    empty = []
+    for limit in range(125, 400, 25):  # One of these limits holds the metadata, but not the last row.
+        result = await call('suggest_tests', {'files': ['helper.py'], 'max_tokens': limit}, tmp_path)
+        if not json.loads(result.content[0].text)['data']['candidates']:
+            empty.append(limit)
+    record_property('kept', str(not empty).lower())
+    assert not empty, CUT
 
 
 @pytest.mark.parametrize('linked', [False, True], ids=['main-checkout', 'linked-worktree'])
