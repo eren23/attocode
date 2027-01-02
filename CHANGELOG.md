@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [Intelligence 0.1.45] - 2027-01-02
+
+### Fixed
+
+- Find Python modules next to the importing file, `from package import module`, and Go files of the same package in `impact_analysis`.
+- Use the short name when a full name has no reference, and show unchecked text matches when nothing is found.
+- Show production callers before tests, and keep at least one test or dependent file at a low token limit.
+- Name the checkout that an answer describes when the repository has other worktrees.
+- Keep a session in the usage report when one log row has no time.
+
+### Changed
+
+- The server instructions say that the tools are optional, and when they help.
+
 ## [Intelligence 0.1.44] - 2026-12-31
 
 ### Fixed
